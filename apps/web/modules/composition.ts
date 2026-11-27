@@ -5,11 +5,14 @@ import { makePostgresFlowStore } from "./auth/adapters/postgres-flow-store";
 import { makePostgresProfileDirectory } from "./auth/adapters/postgres-profile-directory";
 import { selectIdentityProvider } from "./auth/adapters/select-identity-provider";
 import { createSupabaseGoogleIdentity } from "./auth/adapters/supabase-google-identity";
+import { makeMeHandler } from "./auth/http/me";
 import { makeOidcCallbackHandler } from "./auth/http/oidc-callback";
 import { makeOidcStartHandler } from "./auth/http/oidc-start";
 import type { IdentityProvider } from "./auth/ports";
+import { makeConfigHandler } from "./config/http/config";
 import { makePostgresSessionStore } from "./session/adapters/postgres-session-store";
 import { resolveSession } from "./session/application/resolve";
+import { makeLogoutAllHandler, makeLogoutHandler } from "./session/http/logout";
 import { config } from "./shared/config";
 
 /**
@@ -71,3 +74,23 @@ export const oidcCallback = memo(() => {
     allowList,
   });
 });
+
+const profileDirectory = memo(() => makePostgresProfileDirectory(sql()));
+
+export const configHandler = memo(() => makeConfigHandler({ session: currentSession }));
+
+export const meHandler = memo(() =>
+  makeMeHandler({ session: currentSession, profiles: profileDirectory() }),
+);
+
+export const logoutHandler = memo(() =>
+  makeLogoutHandler({ store: sessionStore(), origin: config.get().origin }),
+);
+
+export const logoutAllHandler = memo(() =>
+  makeLogoutAllHandler({
+    store: sessionStore(),
+    session: currentSession,
+    origin: config.get().origin,
+  }),
+);

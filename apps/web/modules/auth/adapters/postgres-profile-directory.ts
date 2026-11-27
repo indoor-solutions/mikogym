@@ -78,6 +78,13 @@ export function makePostgresProfileDirectory(
       `;
     },
 
+    async findById(profileId) {
+      const [row] = await sql<{ id: string; name: string }[]>`
+        select id, name from public.profiles where id = ${profileId}
+      `;
+      return row ?? null;
+    },
+
     async hasProfileForAuthUser(authUserId) {
       const rows =
         await sql`select 1 from public.profiles where auth_user_id = ${authUserId} limit 1`;

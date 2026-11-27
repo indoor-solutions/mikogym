@@ -83,4 +83,6 @@ export interface ProfileDirectory {
   /** Revokes every session of the profile that holds this Google subject; a no-op for an unknown subject. */
   revokeSessionsOfSubject(subject: string): Promise<void>;
   hasProfileForAuthUser(authUserId: string): Promise<boolean>;
+  /** Scoped by profile id; null when the profile no longer exists. */
+  findById(profileId: string): Promise<{ id: string; name: string } | null>;
 }
