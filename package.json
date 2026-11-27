@@ -1,0 +1,46 @@
+{
+  "name": "mikogym",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "packageManager": "pnpm@10.26.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm build:spa && pnpm --filter @mikogym/web dev",
+    "dev:spa": "node scripts/dev-spa.mjs",
+    "build:spa": "node scripts/build-spa.mjs",
+    "build": "pnpm --filter @mikogym/web build",
+    "start:e2e": "pnpm --filter @mikogym/web start:e2e",
+    "typecheck": "pnpm -r --if-present typecheck && tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:unit": "vitest run --project unit --coverage",
+    "test:integration": "vitest run --project integration",
+    "test:spa": "npm --prefix vendor/opengym/frontend exec -- vitest run --maxWorkers=50% && npm --prefix vendor/opengym/frontend run check:native-localizations",
+    "test:e2e": "playwright test",
+    "test": "pnpm test:unit && pnpm test:integration && pnpm test:e2e",
+    "db:start": "supabase start -x analytics,edge-runtime,imgproxy,inbucket,realtime,studio,vector",
+    "db:reset": "supabase db reset",
+    "prepare": "simple-git-hooks"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^24.19.2",
+    "@vitest/coverage-v8": "^5.0.5",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "eslint-config-prettier": "^10.1.8",
+    "lint-staged": "^17.6.0",
+    "postgres": "^3.4.9",
+    "prettier": "^3.9.10",
+    "simple-git-hooks": "^2.14.0",
+    "typescript": "^5",
+    "vitest": "^5.0.5"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "pnpm exec lint-staged && pnpm typecheck && pnpm exec vitest related --run --project unit $(git diff --cached --name-only)"
+  }
+}

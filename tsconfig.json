@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["esnext", "dom"],
+    "paths": { "@/*": ["./apps/web/*"], "@mikogym/domain": ["./packages/domain/src/index.ts"] }
+  },
+  "include": ["tests/**/*.ts", "scripts/**/*.d.mts", "*.config.ts", "*.config.mts"]
+}
