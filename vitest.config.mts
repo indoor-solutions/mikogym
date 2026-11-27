@@ -34,6 +34,7 @@ export default defineConfig({
           fileParallelism: false,
           testTimeout: 90_000,
           hookTimeout: 30_000,
+          globalSetup: ["./tests/integration/support/global-setup.ts"],
           include: ["tests/integration/**/*.int.test.ts", "tests/integration/support/**/*.test.ts"],
         },
       },
