@@ -12,3 +12,13 @@ export async function resetDatabase(): Promise<void> {
     await sql.end();
   }
 }
+
+/** Ages every session's provider sign-in stamp past the 5-minute reauth window (RF-006). */
+export async function ageProviderAuth(): Promise<void> {
+  const sql = postgres(url, { max: 1, prepare: false });
+  try {
+    await sql`update public.app_sessions set provider_auth_at = now() - interval '1 hour'`;
+  } finally {
+    await sql.end();
+  }
+}

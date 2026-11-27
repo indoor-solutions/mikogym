@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { resetDatabase } from "./support/db";
+import { ageProviderAuth, resetDatabase } from "./support/db";
 import { ANA, BETO, actAs, signInAs } from "./support/sign-in";
 
 test.beforeEach(resetDatabase);
@@ -55,6 +55,14 @@ test.describe("RF-006 account deletion through reauth (real server, fake IdP)", 
     await signInAs(page, ANA);
     const before = await page.context().cookies();
     const oldSession = before.find((cookie) => cookie.name === "gymsid")!.value;
+
+    // Past the 5-minute window the delete is refused until the reauth below really happens.
+    await ageProviderAuth();
+    const stale = await page.request.post("/api/account/delete", {
+      data: { name: "Ana", provider: true },
+    });
+    expect(stale.status()).toBe(403);
+    expect((await stale.json()).code).toBe("reauth-required");
 
     // The SPA's reauth: the provider sign-in again, back on settings/account.
     await page.goto("/api/oidc/start?mode=reauth");

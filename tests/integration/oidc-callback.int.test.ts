@@ -240,7 +240,7 @@ describe("RF-001 callback, web mode", () => {
     expect(await count("app_sessions")).toBe(0);
   });
 
-  it("RF-001 a reauth flow is refused (link-expired) until the reauth callback exists", async () => {
+  it("RF-006 a reauth flow without a session resolver fails closed (link-expired)", async () => {
     const flow = await begin(sql, { identity: identity() });
     await sql`update public.oidc_flows set mode = 'reauth'`;
     const response = await call(flow.callback, flow.url, `gymoidc=${flow.binding}`);
