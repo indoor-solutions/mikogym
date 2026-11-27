@@ -8,6 +8,7 @@ import { selectIdentityProvider } from "./auth/adapters/select-identity-provider
 import { createSupabaseGoogleIdentity } from "./auth/adapters/supabase-google-identity";
 import { makePostgresAccountRepository } from "./account/adapters/postgres-account-repository";
 import { makeDeleteAccountHandler } from "./account/http/delete";
+import { makePasskeysHandler } from "./account/http/passkeys";
 import { makeMeHandler } from "./auth/http/me";
 import { makeOidcCallbackHandler } from "./auth/http/oidc-callback";
 import { makeOidcStartHandler } from "./auth/http/oidc-start";
@@ -101,6 +102,8 @@ export const logoutAllHandler = memo(() =>
     origin: config.get().origin,
   }),
 );
+
+export const passkeysHandler = memo(() => makePasskeysHandler({ session: currentSession }));
 
 export const deleteAccountHandler = memo(() =>
   makeDeleteAccountHandler({
