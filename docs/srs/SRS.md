@@ -393,9 +393,9 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 
 **Prioridad y entrega:** Media / CU-001 (extensión) / tras el MVP
 
-**Estado de implementación:** No iniciado
+**Estado de implementación:** Implementado en P2 (local, sin desplegar; commits eadd1ed..f7b64af)
 
-**Estado de verificación y aceptación:** Sin probar / pendiente
+**Estado de verificación y aceptación:** Probado en local (integración y e2e, `dod-evidence.sh` en verde) / aceptación pendiente del smoke T5.3 (incluye la reautenticación real con Google)
 
 **Evidencia y tarea:** Ninguna todavía. Contrato: sección 3 (account/delete) y sección 4.
 
@@ -421,9 +421,9 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 
 **Prioridad y entrega:** Media / CU-001 / MVP (la parte del stub); parche P2 (ADR 0002)
 
-**Estado de implementación:** No iniciado
+**Estado de implementación:** Implementado en P2 en el servidor (CA-048, CA-049, CA-051; local, sin desplegar; commit 2c26b52); CA-050 (ocultar filas en el SPA) queda para el parche P2 de T3.3
 
-**Estado de verificación y aceptación:** Sin probar / pendiente
+**Estado de verificación y aceptación:** Probado en local (integración, unitarias y e2e sobre el servidor real) para CA-048, CA-049 y CA-051 / CA-050 sin probar (T3.3) / aceptación pendiente del smoke T5.3
 
 **Evidencia y tarea:** Ninguna todavía. Contrato: sección 3 y sección 5.
 
@@ -594,8 +594,8 @@ Existe el andamiaje de la fase P0 (monorepo, SPA de upstream incorporado con com
 | RF-003 | OBJ-001, OBJ-004 / CU-001 | implementado en P1 (local, sin desplegar) | CA-017..CA-020, CA-081, CA-083 / commits a5cd45f..b6e2b7f; tests/integration, tests/e2e; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
 | RF-004 | OBJ-003 / CU-001 | implementado en P1 (local, sin desplegar) | CA-021..CA-026 / commits a5cd45f..b6e2b7f; tests/integration, tests/e2e; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
 | RF-005 | OBJ-003 / CU-001 | implementado en P1 (local, sin desplegar) | CA-027..CA-041, CA-072, CA-074, CA-082, CA-086 / commits a5cd45f..b6e2b7f; tests/integration, tests/e2e; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
-| RF-006 | OBJ-003, OBJ-005 / CU-001 | pendiente | CA-042..CA-047, CA-076, CA-077, CA-087 / pendiente |
-| RF-007 | OBJ-004 / CU-001 | pendiente | CA-048..CA-051 / pendiente |
+| RF-006 | OBJ-003, OBJ-005 / CU-001 | implementado en P2 (local, sin desplegar) | CA-042..CA-047, CA-076, CA-077, CA-087, CA-090 (reautenticación) / commits eadd1ed..f7b64af; tests/integration, tests/e2e; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
+| RF-007 | OBJ-004 / CU-001 | parcial: servidor implementado en P2 (local, sin desplegar); CA-050 pendiente de T3.3 | CA-048, CA-049, CA-051 / commit 2c26b52; tests/integration, tests/e2e, unitarias; `dod-evidence.sh` en verde; CA-050 sin probar; cumple tras T3.3 y el smoke T5.3 |
 | RF-008 | OBJ-001, OBJ-004, OBJ-005 / CU-001 | pendiente | CA-052..CA-058 / pendiente |
 | RF-009 | OBJ-004, OBJ-005 / CU-001 | pendiente | CA-059..CA-062, CA-070, CA-075 / pendiente |
 | RF-010 | OBJ-003 / CU-001 | implementado en P1 (local, sin desplegar) | CA-063..CA-069 / commits a5cd45f..b6e2b7f; tests/integration, tests/e2e; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
