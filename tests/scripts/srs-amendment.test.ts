@@ -25,7 +25,13 @@ function planSection10Ids(): Set<string> {
 
 describe("SRS-001 SRS 0.2 amendment (tests/scripts/srs-amendment.test.ts)", () => {
   it("SRS-001 version header reads 0.2 and CA-070..CA-091 each have a Given/When/Then", () => {
-    expect(srs).toMatch(/\*\*Versión y fecha:\*\* 0\.2 \//);
+    // Owner-approved 2026-11-27: the 0.2 amendment must be applied; later versions (0.3+) keep it.
+    const header = srs.match(/\*\*Versión y fecha:\*\* (\d+)\.(\d+) \//);
+    expect(header, "version header is missing").not.toBeNull();
+    const [major, minor] = [Number(header![1]), Number(header![2])];
+    expect(major > 0 || minor >= 2, `version ${major}.${minor} predates the 0.2 amendment`).toBe(
+      true,
+    );
     expect(srs).toMatch(/^\| 0\.2 \/ 2026-11-26 \|/m);
     for (let n = 70; n <= 91; n++) {
       const id = `CA-0${n}`;

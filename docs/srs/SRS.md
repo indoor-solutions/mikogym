@@ -4,7 +4,7 @@
 
 **Responsable del documento:** Martin Perez, redactado con Claude (Sonnet 5.5)
 
-**Versión y fecha:** 0.2 / 2026-11-26
+**Versión y fecha:** 0.3 / 2026-11-27
 
 **Fecha de corte y versión del sistema:** 2026-11-26 / andamiaje de la fase P0 (sin requisitos funcionales implementados); upstream openGym `e4a68a94c42a3c17cbd560d66ce2e46a7048ab99`
 
@@ -19,6 +19,7 @@
 | 0.1 / 2026-11-26 | Alcance, objetivos, necesidades, glosario, CU-001, RF-001..RF-010, RNF-001..RNF-011, INT-001..INT-006, decisiones pendientes PD-01..PD-05 | Claude (borrador) / decisiones de producto y arquitectura aprobadas por el responsable el 2026-11-26; este documento pendiente de aprobación |
 | 0.1 / 2026-11-26 | Aprobación del documento y de los ADR 0001-0009; PD-03 resuelto: bucket privado, `/exercise-media/*` valida la sesión y redirige a una URL firmada de corta duración | Martin Perez (aprobado en sesión, 2026-11-26) |
 | 0.2 / 2026-11-26 | Reconciliación con el plan de implementación (decisiones D1 a D15 y rondas de revisión 1 a 3): CA-008 sin `nonce` (Supabase es dueño del intercambio con Google); CA-052 con "Iniciar sesión con Google"; CA-054 sin nombres de caché del service worker; RNF-002 y RNF-008 con tope de 4,000,000 bytes (PD-01 resuelto); PD-03 enmendado a proxy del mismo origen con comprobación de sesión; reautenticación con `prompt=select_account`; modelo de datos 6.2 actualizado (`state` como texto, `rev` y `wid` en columnas, `name_key`, `auth_user_id`, `admitted_email`, `oidc_flows`, `keepalive`); nuevos CA-070 a CA-091 y RNF-012 (continuidad) | Claude (Sonnet 5.5) / aprobado por el responsable (Martin Perez) el 2026-11-26 |
+| 0.3 / 2026-11-27 | CA-090 enmendado tras la revisión de implementación de P1 (JA-003/JB-003): un rechazo `group` revoca todas las sesiones de la identidad de Google, no solo las del correo rechazado | Claude (Opus 5.5) / aprobado por el responsable (Martin Perez) el 2026-11-27 |
 
 # 1 Introducción
 
@@ -252,7 +253,7 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 - CA-015: Dadas dos cookies con el mismo nombre y valores distintos, cuando llega la petición, entonces se trata como no autenticada.
 - CA-016: Dada una instalación en http de desarrollo, cuando se emite la sesión, entonces la cookie se llama `gymsid` sin atributo Secure.
 - CA-071: Dada una sesión cuyo correo admitido ya no está en la lista de correos permitidos, cuando se llama a `/api/me`, `/api/data` o `/api/data/rev`, entonces responde 401 `{error:'not signed in'}` y `/api/config` responde `signed_in:false`; la lista se comprueba en cada petición y quitar un correo exige redesplegar tras cambiar `ALLOWED_EMAILS`.
-- CA-090: Dado un correo rechazado como `group`, o una sesión descartada porque su correo salió de la lista, cuando se vuelve a añadir ese correo, entonces las sesiones de ese correo siguen revocadas (`revoked_at`) y no reviven; una sesión del mismo perfil admitida con otro correo aún permitido sigue válida (CA-005).
+- CA-090: Dado un correo rechazado como `group`, o una sesión descartada porque su correo salió de la lista, cuando se vuelve a añadir ese correo, entonces las sesiones de ese correo siguen revocadas (`revoked_at`) y no reviven. Un rechazo `group` en el inicio de sesión revoca todas las sesiones vivas de esa identidad de Google (el mismo `sub`), incluidas las admitidas con otro correo aún permitido: la identidad es la unidad de revocación. Una sesión descartada por la verificación por petición (su correo salió de la lista) revoca solo las sesiones de los correos no listados (CA-005).
 
 **Prioridad y entrega:** Alta / CU-001 / MVP
 
