@@ -1,5 +1,6 @@
 import { nameFor, nameKey } from "@mikogym/domain";
 import type { Sql } from "postgres";
+import { guardStore } from "../../shared/store-unavailable";
 import type { ProfileDirectory } from "../ports";
 
 const NAME_LOCK = "mikogym:profile-name";
@@ -79,9 +80,11 @@ export function makePostgresProfileDirectory(
     },
 
     async findById(profileId) {
-      const [row] = await sql<{ id: string; name: string }[]>`
-        select id, name from public.profiles where id = ${profileId}
-      `;
+      const [row] = await guardStore(
+        () => sql<{ id: string; name: string }[]>`
+          select id, name from public.profiles where id = ${profileId}
+        `,
+      );
       return row ?? null;
     },
 

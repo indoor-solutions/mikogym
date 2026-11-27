@@ -1,4 +1,5 @@
 import type { Sql } from "postgres";
+import { guardStore } from "../../shared/store-unavailable";
 import type { SessionStore } from "../ports";
 
 export function makePostgresSessionStore(sql: Sql): SessionStore {
@@ -11,14 +12,16 @@ export function makePostgresSessionStore(sql: Sql): SessionStore {
     },
 
     async resolve(tokenHash, allowList) {
-      const [row] = await sql<
-        { profile_id: string; admitted_email: string; provider_auth_at: Date; expires_at: Date }[]
-      >`
-        select s.profile_id, s.admitted_email, s.provider_auth_at, s.expires_at
-        from public.app_sessions s
-        join public.profiles p on p.id = s.profile_id
-        where s.token_hash = ${tokenHash} and s.revoked_at is null and s.expires_at > now()
-      `;
+      const [row] = await guardStore(
+        () => sql<
+          { profile_id: string; admitted_email: string; provider_auth_at: Date; expires_at: Date }[]
+        >`
+          select s.profile_id, s.admitted_email, s.provider_auth_at, s.expires_at
+          from public.app_sessions s
+          join public.profiles p on p.id = s.profile_id
+          where s.token_hash = ${tokenHash} and s.revoked_at is null and s.expires_at > now()
+        `,
+      );
       if (!row) return null;
       const listed = [...allowList].map((email) => email.toLowerCase());
       if (!listed.includes(row.admitted_email.toLowerCase())) {
@@ -42,11 +45,17 @@ export function makePostgresSessionStore(sql: Sql): SessionStore {
     },
 
     async revoke(tokenHash) {
-      await sql`update public.app_sessions set revoked_at = now() where token_hash = ${tokenHash} and revoked_at is null`;
+      await guardStore(
+        () =>
+          sql`update public.app_sessions set revoked_at = now() where token_hash = ${tokenHash} and revoked_at is null`,
+      );
     },
 
     async revokeAllForProfile(profileId) {
-      await sql`update public.app_sessions set revoked_at = now() where profile_id = ${profileId} and revoked_at is null`;
+      await guardStore(
+        () =>
+          sql`update public.app_sessions set revoked_at = now() where profile_id = ${profileId} and revoked_at is null`,
+      );
     },
   };
 }

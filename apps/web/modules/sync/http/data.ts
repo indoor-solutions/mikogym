@@ -1,6 +1,7 @@
 import { forClient, type CommitDeps } from "@mikogym/domain";
 import { csrfRefusal } from "../../shared/csrf-guard";
 import { json } from "../../shared/http-json";
+import { withStoreGuard } from "../../shared/store-unavailable";
 import { MAX_BODY, readJsonBody } from "../../shared/read-json-body";
 import type { SessionRecord } from "../../session/ports";
 import { putState } from "../application/put-state";
@@ -16,10 +17,10 @@ const NOT_SIGNED_IN = () => json({ error: "not signed in" }, 401);
 
 /** GET /api/data, GET /api/data/rev and PUT /api/data (RF-005). Every query is scoped to the session's profile. */
 export function makeDataHandlers(deps: DataDeps) {
-  const sessionOf = (request: Request) => deps.session(request).catch(() => null);
+  const sessionOf = (request: Request) => deps.session(request);
 
   return {
-    async get(request: Request): Promise<Response> {
+    get: withStoreGuard(async (request: Request): Promise<Response> => {
       const current = await sessionOf(request);
       if (!current) return NOT_SIGNED_IN();
       const stored = await deps.repo.readText(current.profileId);
@@ -42,16 +43,16 @@ export function makeDataHandlers(deps: DataDeps) {
         status: 200,
         headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
       });
-    },
+    }),
 
-    async rev(request: Request): Promise<Response> {
+    rev: withStoreGuard(async (request: Request): Promise<Response> => {
       const current = await sessionOf(request);
       if (!current) return NOT_SIGNED_IN();
       const { rev, wid } = await deps.repo.readRev(current.profileId);
       return json({ rev, ...(wid ? { wid } : {}) });
-    },
+    }),
 
-    async put(request: Request): Promise<Response> {
+    put: withStoreGuard(async (request: Request): Promise<Response> => {
       const refusal = csrfRefusal(request, deps.origin);
       if (refusal) return refusal;
       const current = await sessionOf(request);
@@ -60,6 +61,6 @@ export function makeDataHandlers(deps: DataDeps) {
       if (!read.ok) return read.response;
       const result = await putState(deps, current.profileId, read.body);
       return json(result.body, result.status);
-    },
+    }),
   };
 }
