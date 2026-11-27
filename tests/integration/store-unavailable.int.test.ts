@@ -88,6 +88,23 @@ const dataWith = (repoSql: Sql, session = liveSession) =>
   });
 
 describe("RF-005 / RF-002 database outage (integration)", () => {
+  it("CA-082 GET /api/config answers 503 when the SERVER sends 57P01 (real postgres.js error, real pg_terminate_backend)", async () => {
+    const real: Sql = postgres(process.env.DATABASE_URL as string, {
+      max: 1,
+      onnotice: () => {},
+    });
+    // Every query the handler issues makes the server terminate this very backend: a genuine FATAL 57P01 ErrorResponse.
+    const killer = new Proxy(real, {
+      apply: () => real`select pg_terminate_backend(pg_backend_pid())`,
+    }) as Sql;
+    try {
+      const handler = makeConfigHandler({ session: sessionOn(makePostgresSessionStore(killer)) });
+      await expect503(await handler(req("/api/config", generateToken())));
+    } finally {
+      await real.end({ timeout: 1 });
+    }
+  });
+
   it("CA-082 GET /api/config answers 503, never signed_in:false, when the session lookup cannot reach the database", async () => {
     const handler = makeConfigHandler({ session: deadSession });
     await expect503(await handler(req("/api/config", generateToken())));

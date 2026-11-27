@@ -16,24 +16,40 @@ const DRIVER_CODES = new Set([
   "ENOTFOUND",
   "EAI_AGAIN",
   "EPIPE",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "ECONNABORTED",
   "CONNECT_TIMEOUT",
   "CONNECTION_CLOSED",
   "CONNECTION_DESTROYED",
   "CONNECTION_ENDED",
 ]);
 
+/** SQLSTATE classes that mean the database is unavailable: connection exception, insufficient resources, shutdown, system error. */
+const OUTAGE_SQLSTATE = /^(08|53|57P|58)/;
+
 /**
  * Classification rule (CA-082). An error is an outage ONLY when it carries a known transport code (above) or is a
- * server-side `PostgresError` whose SQLSTATE class says the database is unavailable: 08 (connection exception),
+ * server-side Postgres error whose SQLSTATE class says the database is unavailable: 08 (connection exception),
  * 53 (insufficient resources, e.g. too many connections), 57P (operator intervention / shutdown / starting up) or
- * 58 (system error). Everything else (constraint violations, syntax errors, TypeErrors, bugs) is NOT an outage and
- * keeps escaping as a 500, so a programming error is never disguised as "try again later".
+ * 58 (system error). Everything else (constraint violations, syntax errors, 57014 query cancel, TypeErrors, bugs)
+ * is NOT an outage and keeps escaping as a 500, so a programming error is never disguised as "try again later".
+ *
+ * A server error is recognised by SHAPE, not by class name or `instanceof`: Next/Turbopack bundles and minifies
+ * `postgres`, so in production the class is renamed (`error.name === "T"`) and a second bundled copy of the class
+ * would also defeat `instanceof`. postgres.js builds the error by copying the ErrorResponse fields onto it
+ * (`parseError` in connection.js maps field V to `severity` and C to `code`, then `Object.assign(this, x)` in
+ * errors.js), so a string `severity` plus a 5-character SQLSTATE `code` is the stable signature. `name ===
+ * "PostgresError"` stays as an extra accept path for unminified builds. A bare `{code: "57P01"}` without `severity`
+ * is not a server error and is not an outage.
  */
 export function isStoreUnavailable(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
-  const { code, name } = error as { code?: unknown; name?: unknown };
+  const { code, name, severity } = error as { code?: unknown; name?: unknown; severity?: unknown };
   if (typeof code !== "string") return false;
-  if (name === "PostgresError") return /^(08|53|57P|58)/.test(code);
+  const serverError =
+    name === "PostgresError" || (typeof severity === "string" && /^[0-9A-Z]{5}$/.test(code));
+  if (serverError) return OUTAGE_SQLSTATE.test(code);
   return DRIVER_CODES.has(code);
 }
 

@@ -31,6 +31,38 @@ describe("CA-082 store unavailability classification", () => {
     },
   );
 
+  it.each(["EHOSTUNREACH", "ENETUNREACH", "ECONNABORTED"])(
+    "CA-082 socket code %s is an outage",
+    (code) => {
+      expect(isStoreUnavailable(coded(code))).toBe(true);
+    },
+  );
+
+  // A minified production bundle renames the class: `error.name` is "T", so only the SHAPE can classify it.
+  const minified = (code: string, severity: unknown = "FATAL") => {
+    class T extends Error {}
+    return Object.assign(new T(code), { name: "T", severity, code });
+  };
+
+  it.each(["57P01", "57P03", "53300", "08006"])(
+    "CA-082 a minified-name server error (name T, severity+SQLSTATE %s) is an outage",
+    (code) => {
+      expect(isStoreUnavailable(minified(code))).toBe(true);
+    },
+  );
+
+  it.each(["23505", "42P01", "57014"])(
+    "CA-082 a minified-name server error with non-outage SQLSTATE %s is NOT an outage",
+    (code) => {
+      expect(isStoreUnavailable(minified(code))).toBe(false);
+    },
+  );
+
+  it("CA-082 a plain object with an outage-looking code but no server severity is NOT an outage", () => {
+    expect(isStoreUnavailable({ code: "57P01" })).toBe(false);
+    expect(isStoreUnavailable(minified("57P01", null))).toBe(false);
+  });
+
   it("CA-082 a constraint violation or a programming error is NOT an outage", () => {
     expect(isStoreUnavailable(coded("23505", "PostgresError"))).toBe(false);
     expect(isStoreUnavailable(coded("42P01", "PostgresError"))).toBe(false);
