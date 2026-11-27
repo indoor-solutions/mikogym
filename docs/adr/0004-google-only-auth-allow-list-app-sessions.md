@@ -18,3 +18,8 @@ Supabase Auth is used only for the Google PKCE exchange (mikotareas ADR 0011 pat
 ## Amendment 2026-11-26 (SRS 0.2)
 
 - Reauth uses `prompt=select_account` (Google offers no stronger prompt); this is weaker than upstream `max_age`/`auth_time`. Sessions store only a SHA-256 hash and the admitted e-mail, re-checked on every request.
+
+## Amendment 2026-11-27 (T1.5 spike)
+
+- The app `state` travels in `redirect_to` (`<ORIGIN>/api/oidc/callback?state=<state>`), next to the mandatory flow cookie. Local GoTrue accepts the query form and keeps it on the return redirect; the `callback**` glob match against a real Google round trip is confirmed in the production smoke. A callback that arrives without `state` answers `oidc-error=state`.
+- The PKCE verifier travels in an HttpOnly cookie (`__Host-gympkce`, `gympkce` on http loopback), not in the URL.

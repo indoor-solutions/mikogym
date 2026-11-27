@@ -29,3 +29,33 @@ describe("SCF-021 config", () => {
     );
   });
 });
+
+describe("RF-001 config allow-list", () => {
+  it("RF-001 parses ALLOWED_EMAILS into the allow-list at config parse and refuses more than four", () => {
+    const parsed = parseConfig({ ...VALID, ALLOWED_EMAILS: "Ana@x.test, beto@x.test" });
+    expect([...parsed.allowList]).toEqual(["ana@x.test", "beto@x.test"]);
+    expect(parseConfig(VALID).allowList.size).toBe(0);
+    expect(() =>
+      parseConfig({ ...VALID, ALLOWED_EMAILS: "a@x.test,b@x.test,c@x.test,d@x.test,e@x.test" }),
+    ).toThrow(/at most 4/);
+  });
+
+  it("RF-001 carries the identity-provider settings and flags a Vercel runtime", () => {
+    const parsed = parseConfig({
+      ...VALID,
+      AUTH_IDENTITY_PROVIDER: "supabase",
+      SUPABASE_URL: "http://127.0.0.1:55621",
+      SUPABASE_PUBLISHABLE_KEY: "pk",
+      SUPABASE_SECRET_KEY: "sk",
+      VERCEL: "1",
+    });
+    expect(parsed.supabase).toEqual({
+      url: "http://127.0.0.1:55621",
+      publishableKey: "pk",
+      secretKey: "sk",
+    });
+    expect(parsed.onVercel).toBe(true);
+    expect(parseConfig(VALID).onVercel).toBe(false);
+    expect(parseConfig(VALID).supabase).toBeNull();
+  });
+});

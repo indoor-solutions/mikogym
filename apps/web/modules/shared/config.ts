@@ -1,4 +1,15 @@
-export type Config = { databaseUrl: string; origin: string };
+import { parseAllowList, type AllowList } from "@mikogym/domain";
+
+export type SupabaseSettings = { url: string; publishableKey: string; secretKey: string };
+
+export type Config = {
+  databaseUrl: string;
+  origin: string;
+  allowList: AllowList;
+  /** Null until all three SUPABASE_* variables are set; the composition root fails when the Supabase provider needs them. */
+  supabase: SupabaseSettings | null;
+  onVercel: boolean;
+};
 
 type Source = Record<string, string | undefined>;
 
@@ -26,7 +37,19 @@ export function parseConfig(source: Source): Config {
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error(`ORIGIN must be http(s) (got ${rawOrigin})`);
   }
-  return { databaseUrl, origin: url.origin };
+  const supabaseUrl = source.SUPABASE_URL?.trim();
+  const publishableKey = source.SUPABASE_PUBLISHABLE_KEY?.trim();
+  const secretKey = source.SUPABASE_SECRET_KEY?.trim();
+  return {
+    databaseUrl,
+    origin: url.origin,
+    allowList: parseAllowList(source.ALLOWED_EMAILS),
+    supabase:
+      supabaseUrl && publishableKey && secretKey
+        ? { url: supabaseUrl, publishableKey, secretKey }
+        : null,
+    onVercel: Boolean(source.VERCEL),
+  };
 }
 
 let cached: Config | undefined;

@@ -1,0 +1,60 @@
+import "server-only";
+import postgres, { type Sql } from "postgres";
+import { makeFakeIdentityProvider } from "./auth/adapters/fake-identity";
+import { makePostgresFlowStore } from "./auth/adapters/postgres-flow-store";
+import { selectIdentityProvider } from "./auth/adapters/select-identity-provider";
+import { createSupabaseGoogleIdentity } from "./auth/adapters/supabase-google-identity";
+import { makeOidcStartHandler } from "./auth/http/oidc-start";
+import type { IdentityProvider } from "./auth/ports";
+import { makePostgresSessionStore } from "./session/adapters/postgres-session-store";
+import { resolveSession } from "./session/application/resolve";
+import { config } from "./shared/config";
+
+/**
+ * Composition root: the only place that reads the runtime config and builds adapters. Lazy, so a build or a test that
+ * never calls a route needs no environment.
+ */
+const memo = <T>(build: () => T): (() => T) => {
+  let value: T | undefined;
+  return () => (value ??= build());
+};
+
+// `prepare: false` keeps every connection safe behind a transaction pooler (Supavisor, ADR 0003).
+export const sql = memo<Sql>(() => postgres(config.get().databaseUrl, { prepare: false, max: 3 }));
+
+export const sessionStore = memo(() => makePostgresSessionStore(sql()));
+
+export const identityProvider = memo<IdentityProvider>(() =>
+  selectIdentityProvider(process.env, {
+    fake: () => makeFakeIdentityProvider(),
+    supabase: () => {
+      const settings = config.get().supabase;
+      if (!settings) {
+        throw new Error(
+          "SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SUPABASE_SECRET_KEY are required (see .env.example)",
+        );
+      }
+      return createSupabaseGoogleIdentity(settings);
+    },
+  }),
+);
+
+/** The caller's session for this request, or null. */
+export function currentSession(request: Request) {
+  const { origin, allowList } = config.get();
+  return resolveSession(
+    { store: sessionStore(), origin, allowList },
+    request.headers.get("cookie"),
+  );
+}
+
+export const oidcStart = memo(() => {
+  const { origin, onVercel } = config.get();
+  return makeOidcStartHandler({
+    identity: identityProvider(),
+    flows: makePostgresFlowStore(sql()),
+    origin,
+    onVercel,
+    session: currentSession,
+  });
+});
