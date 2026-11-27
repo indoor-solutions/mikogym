@@ -281,6 +281,43 @@ describe("RF-006 POST /api/account/delete", () => {
     expect(await snapshot()).toEqual(before);
   });
 
+  it("RF-006 a reauth with a NEW provider user rewrites profiles.auth_user_id and the delete then discards that fresh id", async () => {
+    const ana = await member("Ana", "ana@x.test", 3_600_000);
+    const fresh = crypto.randomUUID();
+    const freshToken = generateToken();
+    const claimed = await profiles.reauth({
+      profileId: ana.id,
+      identity: {
+        providerUserId: fresh,
+        subject: `sub-${ana.id}`,
+        email: "ana@x.test",
+        emailVerified: true,
+        claims: { name: "Ana" },
+      },
+      sessionTokenHash: hashToken(freshToken),
+      sessionExpiresAt: new Date(Date.now() + 3_600_000),
+      providerAuthAt: new Date(),
+      revokeTokenHash: hashToken(ana.token),
+    });
+    expect(claimed).toBe(true);
+    const [row] = await sql<{ auth_user_id: string }[]>`
+      select auth_user_id from public.profiles where id = ${ana.id}`;
+    expect(row!.auth_user_id).toBe(fresh);
+    expect(row!.auth_user_id).not.toBe(ana.authUserId);
+
+    const fake = makeFakeIdentityProvider();
+    const response = await call(
+      handlerWith({ identity: fake }),
+      { ...ana, token: freshToken },
+      {
+        name: "Ana",
+        provider: true,
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(fake.discarded).toEqual([fresh]);
+  });
+
   it("RF-006 another profile's rows are untouched", async () => {
     const ana = await member("Ana", "ana@x.test");
     const beto = await member("Beto", "beto@x.test");
@@ -403,6 +440,9 @@ describe("RF-006 POST /api/account/delete (fail closed)", () => {
         call(handlerWith({ identity: fake }), ana, { name: "Ana", provider: true }),
       ).rejects.toThrow();
       expect(await snapshot()).toEqual(before);
+      // Admitted state: the provider user was already deleted (the delete runs inside the transaction) before the
+      // database failed; the retry below converges because a 404 user_not_found counts as success.
+      expect(fake.discarded).toEqual([ana.authUserId]);
     } finally {
       await sql.unsafe(`
         drop trigger if exists it_refuse_state_delete on public.profile_state;
