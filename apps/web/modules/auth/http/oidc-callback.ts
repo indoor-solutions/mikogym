@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { admits, type AllowList } from "@mikogym/domain";
+import type { SessionRecord } from "../../session/ports";
 import {
   readSingleCookie,
   SESSION_MAX_AGE_SECONDS,
@@ -14,6 +15,7 @@ import type {
   FlowStore,
   IdentityProvider,
   ProfileDirectory,
+  VerifiedIdentity,
 } from "../ports";
 import { landing, redirect } from "./shared";
 
@@ -23,6 +25,11 @@ export type OidcCallbackDeps = {
   profiles: ProfileDirectory;
   origin: string;
   allowList: AllowList;
+  /**
+   * The browser's current session, resolved against the same allow-list (CA-077). Reauth needs it; without it a
+   * reauth flow is always refused as `link-expired` (fail closed).
+   */
+  session?: (request: Request) => Promise<SessionRecord | null>;
 };
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest();
@@ -44,6 +51,73 @@ export function makeOidcCallbackHandler(deps: OidcCallbackDeps) {
     }
   };
 
+  /** Discards the provider user only when no profile references it (a successful reauth never discards). */
+  const discardUnreferenced = async (providerUserId: string) => {
+    const referenced = await deps.profiles.hasProfileForAuthUser(providerUserId).catch(() => true);
+    if (!referenced) await safeDiscard(providerUserId);
+  };
+
+  /**
+   * Reauth callback (RF-006, upstream routes.js:218-232). Same order as upstream: the browser must still hold a valid
+   * session of the flow's profile (CA-077), the subject must be that profile's (CA-045), the FRESH identity must be
+   * admitted (CA-087), then one transaction swaps the session. Every refusal mints nothing.
+   */
+  async function reauth(
+    request: Request,
+    flowProfileId: string | null,
+    identity: VerifiedIdentity,
+    providerCookies: string[],
+    fail: (code: string, extra?: string[]) => Response,
+  ): Promise<Response> {
+    const refuse = async (code: string) => {
+      await discardUnreferenced(identity.providerUserId);
+      return fail(code, providerCookies);
+    };
+    let current: SessionRecord | null;
+    try {
+      current = deps.session ? await deps.session(request) : null;
+    } catch {
+      return refuse("provider");
+    }
+    if (!current || !flowProfileId || current.profileId !== flowProfileId) {
+      return refuse("link-expired");
+    }
+    try {
+      if ((await deps.profiles.profileIdOfSubject(identity.subject)) !== flowProfileId) {
+        return await refuse("wrong-account");
+      }
+      if (!admits(identity, deps.allowList)) {
+        // A refused identity ends every session of that Google subject, so a later re-add revives nothing (CA-090).
+        await deps.profiles.revokeSessionsOfSubject(identity.subject);
+        return await refuse("group");
+      }
+    } catch {
+      return refuse("provider");
+    }
+
+    const token = generateToken();
+    const held = readSingleCookie(request.headers.get("cookie"), sessionCookieName(deps.origin));
+    let claimed: boolean;
+    try {
+      claimed = await deps.profiles.reauth({
+        profileId: flowProfileId,
+        identity,
+        sessionTokenHash: hashToken(token),
+        sessionExpiresAt: new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000),
+        providerAuthAt: new Date(),
+        revokeTokenHash: held ? hashToken(held) : null,
+      });
+    } catch {
+      return refuse("provider");
+    }
+    if (!claimed) return refuse("link-expired");
+    return redirect(landing(deps.origin, "oidc=confirmed", "reauth"), [
+      serializeSessionCookie(deps.origin, token),
+      serializeClearFlowCookie(deps.origin),
+      ...providerCookies,
+    ]);
+  }
+
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
     const header = request.headers.get("cookie");
@@ -64,8 +138,6 @@ export function makeOidcCallbackHandler(deps: OidcCallbackDeps) {
     }
     if (!flow) return fail("state");
     mode = flow.mode;
-    // Reauth has its own callback (T2.1); until then a reauth flow is refused, never treated as a sign-in.
-    if (mode === "reauth") return fail("link-expired");
 
     const providerError = url.searchParams.get("error");
     if (providerError) return fail(providerError === "access_denied" ? "cancelled" : "provider");
@@ -89,6 +161,8 @@ export function makeOidcCallbackHandler(deps: OidcCallbackDeps) {
     }
 
     const { identity } = result;
+    if (flow.mode === "reauth")
+      return reauth(request, flow.profileId, identity, result.setCookies, fail);
     if (!admits(identity, deps.allowList)) {
       try {
         await deps.profiles.revokeSessionsOfSubject(identity.subject);

@@ -76,6 +76,7 @@ export const oidcCallback = memo(() => {
     profiles: makePostgresProfileDirectory(sql()),
     origin,
     allowList,
+    session: currentSession,
   });
 });
 

@@ -74,6 +74,17 @@ export type SignInInput = {
   suffix: () => string;
 };
 
+export type ReauthInput = {
+  profileId: string;
+  /** The fresh verified identity: its subject must still be the profile's, its e-mail becomes `admitted_email`. */
+  identity: VerifiedIdentity;
+  sessionTokenHash: Buffer;
+  sessionExpiresAt: Date;
+  providerAuthAt: Date;
+  /** The session the browser holds, revoked in the same transaction. */
+  revokeTokenHash: Buffer | null;
+};
+
 export interface ProfileDirectory {
   /**
    * One transaction: assigns the name under a transaction-level advisory lock, upserts the profile by Google subject
@@ -83,6 +94,14 @@ export interface ProfileDirectory {
   /** Revokes every session of the profile that holds this Google subject; a no-op for an unknown subject. */
   revokeSessionsOfSubject(subject: string): Promise<void>;
   hasProfileForAuthUser(authUserId: string): Promise<boolean>;
+  /** The profile that holds this Google subject, or null. */
+  profileIdOfSubject(subject: string): Promise<string | null>;
+  /**
+   * The atomic reauth claim (CA-047): locks the profile only while it still holds `identity.subject`, then, in the same
+   * transaction, inserts the fresh session and revokes the held one. `false` (nothing written) when the profile is
+   * gone or no longer holds the subject; never creates a profile.
+   */
+  reauth(input: ReauthInput): Promise<boolean>;
   /** Scoped by profile id; null when the profile no longer exists. */
   findById(profileId: string): Promise<{ id: string; name: string } | null>;
 }

@@ -71,6 +71,37 @@ export function makePostgresProfileDirectory(
       });
     },
 
+    async profileIdOfSubject(subject) {
+      const [row] = await sql<{ id: string }[]>`
+        select id from public.profiles where google_sub = ${subject}
+      `;
+      return row?.id ?? null;
+    },
+
+    async reauth(input) {
+      const { identity } = input;
+      return sql.begin(async (tx) => {
+        const [locked] = await tx<{ id: string }[]>`
+          select id from public.profiles
+          where id = ${input.profileId} and google_sub = ${identity.subject}
+          for update
+        `;
+        if (!locked) return false;
+        await tx`update public.profiles set auth_user_id = ${identity.providerUserId} where id = ${input.profileId}`;
+        await tx`
+          insert into public.app_sessions (token_hash, profile_id, admitted_email, provider_auth_at, expires_at)
+          values (${input.sessionTokenHash}, ${input.profileId}, ${identity.email.toLowerCase()}, ${input.providerAuthAt}, ${input.sessionExpiresAt})
+        `;
+        if (input.revokeTokenHash) {
+          await tx`
+            update public.app_sessions set revoked_at = now()
+            where token_hash = ${input.revokeTokenHash} and profile_id = ${input.profileId} and revoked_at is null
+          `;
+        }
+        return true;
+      });
+    },
+
     async revokeSessionsOfSubject(subject) {
       await sql`
         update public.app_sessions set revoked_at = now()
