@@ -8,6 +8,7 @@ const eslintConfig = defineConfig([
   ...nextTs,
   prettier,
   { settings: { next: { rootDir: "apps/web" } } },
+  { rules: { "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_" }] } },
   {
     // ADR 0002: the domain package is pure TypeScript, no framework imports.
     files: ["packages/domain/**/*.ts"],
