@@ -24,3 +24,6 @@ apps/web/public/*
 .omo
 opencode.json
 .eslintcache
+
+# judgment-day frozen review targets (local only)
+.judgment/
