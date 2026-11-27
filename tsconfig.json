@@ -5,5 +5,11 @@
     "lib": ["esnext", "dom"],
     "paths": { "@/*": ["./apps/web/*"], "@mikogym/domain": ["./packages/domain/src/index.ts"] }
   },
-  "include": ["tests/**/*.ts", "scripts/**/*.d.mts", "*.config.ts", "*.config.mts"]
+  "include": [
+    "tests/**/*.ts",
+    "apps/web/modules/**/*.d.ts",
+    "scripts/**/*.d.mts",
+    "*.config.ts",
+    "*.config.mts"
+  ]
 }

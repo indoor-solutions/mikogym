@@ -1,4 +1,5 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import postgres, { type Sql } from "postgres";
 import { makeFakeIdentityProvider } from "./auth/adapters/fake-identity";
 import { makePostgresFlowStore } from "./auth/adapters/postgres-flow-store";
@@ -14,6 +15,9 @@ import { makePostgresSessionStore } from "./session/adapters/postgres-session-st
 import { resolveSession } from "./session/application/resolve";
 import { makeLogoutAllHandler, makeLogoutHandler } from "./session/http/logout";
 import { config } from "./shared/config";
+import { makePostgresStateRepository } from "./sync/adapters/postgres-state-repository";
+import { makeDataHandlers } from "./sync/http/data";
+import { stampPut } from "./sync/stamp";
 
 /**
  * Composition root: the only place that reads the runtime config and builds adapters. Lazy, so a build or a test that
@@ -92,5 +96,15 @@ export const logoutAllHandler = memo(() =>
     store: sessionStore(),
     session: currentSession,
     origin: config.get().origin,
+  }),
+);
+
+export const dataHandlers = memo(() =>
+  makeDataHandlers({
+    repo: makePostgresStateRepository(sql()),
+    session: currentSession,
+    origin: config.get().origin,
+    stampPut,
+    newWid: () => randomBytes(8).toString("hex"),
   }),
 );
