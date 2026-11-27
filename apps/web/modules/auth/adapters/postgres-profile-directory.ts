@@ -87,17 +87,24 @@ export function makePostgresProfileDirectory(
           for update
         `;
         if (!locked) return false;
+        // The HELD session must still be live: a logout-all that landed after the door check refuses the swap (CA-077).
+        if (!input.revokeTokenHash) return false;
+        const [held] = await tx<{ token_hash: Buffer }[]>`
+          select token_hash from public.app_sessions
+          where token_hash = ${input.revokeTokenHash} and profile_id = ${input.profileId}
+            and revoked_at is null and expires_at > now()
+          for update
+        `;
+        if (!held) return false;
         await tx`update public.profiles set auth_user_id = ${identity.providerUserId} where id = ${input.profileId}`;
         await tx`
           insert into public.app_sessions (token_hash, profile_id, admitted_email, provider_auth_at, expires_at)
           values (${input.sessionTokenHash}, ${input.profileId}, ${identity.email.toLowerCase()}, ${input.providerAuthAt}, ${input.sessionExpiresAt})
         `;
-        if (input.revokeTokenHash) {
-          await tx`
-            update public.app_sessions set revoked_at = now()
-            where token_hash = ${input.revokeTokenHash} and profile_id = ${input.profileId} and revoked_at is null
-          `;
-        }
+        await tx`
+          update public.app_sessions set revoked_at = now()
+          where token_hash = ${input.revokeTokenHash} and profile_id = ${input.profileId} and revoked_at is null
+        `;
         return true;
       });
     },

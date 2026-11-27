@@ -98,8 +98,9 @@ export interface ProfileDirectory {
   profileIdOfSubject(subject: string): Promise<string | null>;
   /**
    * The atomic reauth claim (CA-047): locks the profile only while it still holds `identity.subject`, then, in the same
-   * transaction, inserts the fresh session and revokes the held one. `false` (nothing written) when the profile is
-   * gone or no longer holds the subject; never creates a profile.
+   * transaction, locks the held session (`revokeTokenHash`: must be this profile's, unrevoked and unexpired), inserts
+   * the fresh session and revokes the held one. `false` (nothing written) when the profile is gone, no longer holds the
+   * subject, or the held session is no longer live (or absent); never creates a profile.
    */
   reauth(input: ReauthInput): Promise<boolean>;
   /** Scoped by profile id; null when the profile no longer exists. */

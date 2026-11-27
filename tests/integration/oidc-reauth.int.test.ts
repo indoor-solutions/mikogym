@@ -80,6 +80,8 @@ type Options = {
   cookieToken?: string | null;
   /** Start the flow without a session (a hand-made flow row then carries `profileId`). */
   startToken?: string | null;
+  /** The profile directory at the callback (defaults to the real one); a seam to race a revocation in. */
+  profiles?: typeof directory;
 };
 
 /** Starts a real reauth flow (start handler + flow store) and returns the callback request pieces. */
@@ -104,7 +106,7 @@ async function begin(m: Member, options: Options = {}) {
   const callback = makeOidcCallbackHandler({
     identity: fake,
     flows,
-    profiles: directory,
+    profiles: options.profiles ?? directory,
     origin: ORIGIN,
     allowList: list,
     session: sessionResolver(list),
@@ -359,5 +361,49 @@ describe("RF-006 reauth (fail closed)", () => {
     expect(await attempt(m.who.subject, "no-such-profile-id")).toBe(false);
     expect(await sessionRows()).toEqual(before);
     expect(await sessions.resolve(hashToken(m.token), FULL)).not.toBeNull();
+  });
+
+  it("CA-077 a held session revoked after the door check mints no session (claim re-checks the held session)", async () => {
+    const m = await member();
+    const racing = {
+      ...directory,
+      // The door saw a live session; logout-all from another device lands before the claim's transaction.
+      reauth: async (input: Parameters<typeof directory.reauth>[0]) => {
+        await sessions.revokeAllForProfile(m.profileId);
+        return directory.reauth(input);
+      },
+    };
+    const flow = await begin(m, { profiles: racing });
+    const before = await sessionRows();
+    const response = await flow.run();
+    expect(location(response)).toBe(LINK_EXPIRED);
+    expect(newSessionToken(response)).toBeUndefined();
+    expect(await sessionRows()).toEqual(
+      before.map((row) => ({ ...row, revoked_at: expect.any(Date) })),
+    );
+    expect(await count("app_sessions")).toBe(1);
+  });
+
+  it("CA-077 the atomic reauth claim refuses a revoked, expired, absent or foreign held session and creates nothing", async () => {
+    const m = await member();
+    const b = await member({ email: "beto@x.test" });
+    const attempt = (held: Buffer | null) =>
+      directory.reauth({
+        profileId: m.profileId,
+        identity: m.who,
+        sessionTokenHash: hashToken(generateToken()),
+        sessionExpiresAt: new Date(Date.now() + 60_000),
+        providerAuthAt: new Date(),
+        revokeTokenHash: held,
+      });
+    const before = await sessionRows();
+    expect(await attempt(null)).toBe(false);
+    expect(await attempt(hashToken(generateToken()))).toBe(false);
+    expect(await attempt(hashToken(b.token))).toBe(false); // another profile's session
+    await sql`update public.app_sessions set expires_at = now() - interval '1 second' where profile_id = ${m.profileId}`;
+    expect(await attempt(hashToken(m.token))).toBe(false);
+    await sql`update public.app_sessions set expires_at = now() + interval '1 hour', revoked_at = now() where profile_id = ${m.profileId}`;
+    expect(await attempt(hashToken(m.token))).toBe(false);
+    expect(await count("app_sessions")).toBe(before.length);
   });
 });
