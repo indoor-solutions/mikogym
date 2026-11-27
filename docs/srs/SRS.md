@@ -224,9 +224,9 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 
 **Prioridad y entrega:** Alta / CU-001 / MVP
 
-**Estado de implementación:** No iniciado
+**Estado de implementación:** Implementado en P1 (local, sin desplegar; commits a5cd45f..b6e2b7f)
 
-**Estado de verificación y aceptación:** Sin probar / pendiente
+**Estado de verificación y aceptación:** Probado en local (integración y e2e, `dod-evidence.sh` en verde) / aceptación pendiente del smoke T5.3
 
 **Evidencia y tarea:** Ninguna todavía. Contrato: `opengym-api-contract.md` sección 4.
 
@@ -257,9 +257,9 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 
 **Prioridad y entrega:** Alta / CU-001 / MVP
 
-**Estado de implementación:** No iniciado
+**Estado de implementación:** Implementado en P1 (local, sin desplegar; commits a5cd45f..b6e2b7f)
 
-**Estado de verificación y aceptación:** Sin probar / pendiente
+**Estado de verificación y aceptación:** Probado en local (integración y e2e, `dod-evidence.sh` en verde) / aceptación pendiente del smoke T5.3
 
 **Evidencia y tarea:** Ninguna todavía. Contrato: `opengym-api-contract.md` sección 2.
 
@@ -287,9 +287,9 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 
 **Prioridad y entrega:** Alta / CU-001 / MVP
 
-**Estado de implementación:** No iniciado
+**Estado de implementación:** Implementado en P1 (local, sin desplegar; commits a5cd45f..b6e2b7f)
 
-**Estado de verificación y aceptación:** Sin probar / pendiente
+**Estado de verificación y aceptación:** Probado en local (integración y e2e, `dod-evidence.sh` en verde) / aceptación pendiente del smoke T5.3
 
 **Evidencia y tarea:** Ninguna todavía. Contrato: `opengym-api-contract.md` sección 3. Por confirmar: que ninguna llamada a funciones desactivadas se ejecute (CA-019).
 
@@ -317,9 +317,9 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 
 **Prioridad y entrega:** Alta / CU-001 / MVP
 
-**Estado de implementación:** No iniciado
+**Estado de implementación:** Implementado en P1 (local, sin desplegar; commits a5cd45f..b6e2b7f)
 
-**Estado de verificación y aceptación:** Sin probar / pendiente
+**Estado de verificación y aceptación:** Probado en local (integración y e2e, `dod-evidence.sh` en verde) / aceptación pendiente del smoke T5.3
 
 **Evidencia y tarea:** Ninguna todavía. Contrato: sección 4 (primer inicio y nombre).
 
@@ -360,9 +360,9 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 
 **Prioridad y entrega:** Alta / CU-001 / MVP
 
-**Estado de implementación:** No iniciado
+**Estado de implementación:** Implementado en P1 (local, sin desplegar; commits a5cd45f..b6e2b7f)
 
-**Estado de verificación y aceptación:** Sin probar / pendiente
+**Estado de verificación y aceptación:** Probado en local (integración y e2e, `dod-evidence.sh` en verde) / aceptación pendiente del smoke T5.3
 
 **Evidencia y tarea:** Ninguna todavía. Contrato: sección 3 (GET/PUT /api/data). Riesgo: PD-01.
 
@@ -513,9 +513,9 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 
 **Prioridad y entrega:** Alta / CU-001 / MVP
 
-**Estado de implementación:** No iniciado
+**Estado de implementación:** Implementado en P1 (local, sin desplegar; commits a5cd45f..b6e2b7f)
 
-**Estado de verificación y aceptación:** Sin probar / pendiente
+**Estado de verificación y aceptación:** Probado en local (integración y e2e, `dod-evidence.sh` en verde) / aceptación pendiente del smoke T5.3
 
 **Evidencia y tarea:** Ninguna todavía. Contrato: sección 1.
 
