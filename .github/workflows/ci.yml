@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:55622/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test:unit
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage
+          path: coverage
+          if-no-files-found: ignore
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.0.0
+      - name: Start local Supabase (database, pooler, auth and storage)
+        run: pnpm db:start
+        env:
+          # Dummy, non-secret values: Google must be enabled in config.toml for `supabase start` to boot auth.
+          SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ci-dummy-client-id.apps.googleusercontent.com
+          SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: ci-dummy-secret
+        timeout-minutes: 15
+      - name: Export local Supabase env (API_URL, PUBLISHABLE_KEY, SECRET_KEY, ...) with quotes stripped
+        run: supabase status -o env | sed -nE 's/^([A-Z_0-9]+)="(.*)"$/\1=\2/p' >> "$GITHUB_ENV"
+      - name: Derive DATABASE_URL_POOLED (Supavisor, port 55629, transaction mode, prepare:false)
+        # Built explicitly from the local db password and port 55629, never from a pooler URL in `supabase status`.
+        # The local pooler needs the tenant in the user name (`postgres.pooler-dev`); plain `postgres` is refused.
+        run: |
+          set -euo pipefail
+          db_url="$(supabase status -o env | sed -nE 's/^DB_URL="(.*)"$/\1/p')"
+          password="$(printf '%s' "$db_url" | sed -nE 's#^postgres(ql)?://[^:]+:([^@]+)@.*$#\2#p')"
+          test -n "$password" || { echo "could not read the local db password from DB_URL" >&2; exit 1; }
+          echo "DATABASE_URL_POOLED=postgresql://postgres.pooler-dev:${password}@127.0.0.1:55629/postgres" >> "$GITHUB_ENV"
+      - run: pnpm test:integration
+      - name: Pooled integration run (required; fails when DATABASE_URL_POOLED is empty or off port 55629)
+        run: |
+          test -n "${DATABASE_URL_POOLED:-}" || { echo "DATABASE_URL_POOLED is empty" >&2; exit 1; }
+          pnpm test:integration:pooled
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm exec playwright install --with-deps webkit
+      - run: npm ci --prefix vendor/opengym/frontend
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          if-no-files-found: ignore
+
+  spa-suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --prefix vendor/opengym/frontend
+      - run: pnpm test:spa
+      - run: node scripts/verify-vendor.mjs

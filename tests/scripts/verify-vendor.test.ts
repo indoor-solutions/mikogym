@@ -80,4 +80,16 @@ describe("SCF-010 vendor integrity (scripts/verify-vendor.mjs)", () => {
     expect(result.ok).toBe(false);
     expect(result.errors.join("\n")).toContain("frontend/extra.js");
   });
+
+  it("SCF-010 ignores installed dependencies and build output (node_modules, dist)", () => {
+    const root = build({
+      files: {
+        "api/a.js": "same",
+        "frontend/node_modules/dep/index.js": "installed",
+        "frontend/dist/index.html": "built",
+      },
+      manifest: { "api/a.js": sha("same") },
+    });
+    expect(verifyVendor({ root })).toEqual({ ok: true, errors: [] });
+  });
 });

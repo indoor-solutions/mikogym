@@ -8,12 +8,17 @@ import { fileURLToPath } from "node:url";
 
 const sha256 = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
 
+// Installed dependencies and the SPA build output are local artifacts, not vendored files.
+const isArtifactDir = (name, dir) =>
+  name === "node_modules" || (name === "dist" && dir.endsWith("frontend"));
+
 function walk(dir) {
   const out = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...walk(full));
-    else if (entry.isFile()) out.push(full);
+    if (entry.isDirectory()) {
+      if (!isArtifactDir(entry.name, dir)) out.push(...walk(full));
+    } else if (entry.isFile()) out.push(full);
   }
   return out;
 }
