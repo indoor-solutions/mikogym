@@ -204,8 +204,17 @@ describe('a pull answered after another account signed in', () => {
     await flush()
     const revA = call('GET', '/api/data/rev')
     expect(revA).toBeTruthy()
-    const b = await switchToB()
-    await b.settle()
+    // mikogym patch V-001 (vendor/PATCHES.md): `synced` and B's confirmation are two Date.now()
+    // reads that can land in the same millisecond, which made this test flaky. The clock is kept
+    // strictly after `synced` while B signs in; the assertions are unchanged.
+    const realNow = Date.now.bind(Date)
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => Math.max(realNow(), synced + 1))
+    try {
+      const b = await switchToB()
+      await b.settle()
+    } finally {
+      clock.mockRestore()
+    }
     const lastSynced = useStore.getState().sync.lastSynced
     expect(lastSynced).not.toBe(synced)
     const from = calls.length
