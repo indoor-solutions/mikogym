@@ -32,7 +32,8 @@ export function clientAddress(headers: Headers, onVercel: boolean): string {
 /** GET /api/oidc/start?mode=web|reauth (RF-001). Every failure is a redirect the SPA words, never a 5xx. */
 export function makeOidcStartHandler(deps: OidcStartDeps) {
   return async (request: Request): Promise<Response> => {
-    const mode = new URL(request.url).searchParams.get("mode");
+    // An absent mode is a web sign-in: the SPA calls /api/oidc/start bare (upstream routes.js:139).
+    const mode = new URL(request.url).searchParams.get("mode") ?? "web";
     if (mode !== "web" && mode !== "reauth") return json({ error: "unknown mode" }, 400);
     const fail = (code: string) => redirect(landing(deps.origin, `oidc-error=${code}`, mode));
 

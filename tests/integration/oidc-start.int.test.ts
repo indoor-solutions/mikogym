@@ -124,9 +124,18 @@ describe("RF-001 GET /api/oidc/start", () => {
     expect(response.headers.get("referrer-policy")).toBe("no-referrer");
   });
 
+  it("CA-008 a request without a mode starts a web flow, as the SPA sends it (upstream routes.js:139)", async () => {
+    const response = await handlerFor()(new Request(`${HTTP_ORIGIN}/api/oidc/start`));
+    expect(response.status).toBe(302);
+    expect(location(response)).not.toContain("oidc-error");
+    expect(await count()).toBe(1);
+    const [flow] = await sql<{ mode: string }[]>`select mode from public.oidc_flows`;
+    expect(flow!.mode).toBe("web");
+  });
+
   it("CA-009 answers 400 {error:'unknown mode'} for mode=app, link or junk", async () => {
     const handler = handlerFor();
-    for (const query of ["mode=app", "mode=link", "mode=junk", "", "mode="]) {
+    for (const query of ["mode=app", "mode=link", "mode=junk", "mode="]) {
       const response = await start(handler, query);
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({ error: "unknown mode" });
