@@ -1,7 +1,7 @@
 import { createServer } from "node:net";
 import { randomBytes } from "node:crypto";
 import postgres, { type Sql } from "postgres";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { parseAllowList } from "@mikogym/domain";
 import { makePostgresProfileDirectory } from "@/modules/auth/adapters/postgres-profile-directory";
 import { makeMeHandler } from "@/modules/auth/http/me";
@@ -13,7 +13,7 @@ import { generateToken, hashToken } from "@/modules/session/session-token";
 import { makePostgresStateRepository } from "@/modules/sync/adapters/postgres-state-repository";
 import { makeDataHandlers } from "@/modules/sync/http/data";
 import { stampPut } from "@/modules/sync/stamp";
-import { connect, truncateAll } from "./support/db";
+import { connect, integrationEnv, truncateAll } from "./support/db";
 import { newProfileId } from "./support/fixtures";
 
 const ORIGIN = "http://127.0.0.1:3003";
@@ -88,12 +88,13 @@ const dataWith = (repoSql: Sql, session = liveSession) =>
   });
 
 describe("RF-005 / RF-002 database outage (integration)", () => {
-  it("CA-082 GET /api/config answers 503 when the SERVER sends 57P01 (real postgres.js error, real pg_terminate_backend)", async () => {
+  it("CA-082 GET /api/config answers 503 when a backend is killed mid-query (pg_terminate_backend, driver CONNECTION_CLOSED)", async () => {
     const real: Sql = postgres(process.env.DATABASE_URL as string, {
       max: 1,
       onnotice: () => {},
     });
-    // Every query the handler issues makes the server terminate this very backend: a genuine FATAL 57P01 ErrorResponse.
+    // Every query the handler issues makes the server terminate this very backend. postgres.js never delivers that FATAL
+    // (it waits for a ReadyForQuery that does not come): the query rejects with CONNECTION_CLOSED, a DRIVER_CODES path.
     const killer = new Proxy(real, {
       apply: () => real`select pg_terminate_backend(pg_backend_pid())`,
     }) as Sql;
@@ -200,5 +201,46 @@ describe("RF-005 / RF-002 database outage (integration)", () => {
     });
     await expect503(await handler(post("/api/logout/all", token)));
     expect(await live`select 1 from public.app_sessions where revoked_at is null`).toHaveLength(1);
+  });
+});
+
+describe("RF-005 / RF-002 server-sent startup FATAL (integration)", () => {
+  const role = `mikogym_it_nologin_${randomBytes(6).toString("hex")}`;
+  const password = randomBytes(16).toString("hex");
+  let rejected: Sql;
+
+  beforeAll(async () => {
+    // `connection limit 0` makes the server answer the startup packet with a real FATAL 53300 ErrorResponse.
+    await live.unsafe(`create role "${role}" login password '${password}' connection limit 0`);
+    const url = new URL(integrationEnv().databaseUrl);
+    url.username = role;
+    url.password = password;
+    rejected = postgres(url.toString(), { max: 1, prepare: false, onnotice: () => {} });
+  });
+  afterAll(async () => {
+    await rejected?.end({ timeout: 1 });
+    await live.unsafe(`drop role if exists "${role}"`);
+  });
+
+  it("CA-082 the server rejecting the connection with a real FATAL 53300 is a server error carrying severity and SQLSTATE", async () => {
+    const error = await rejected`select 1`.then(
+      () => null,
+      (caught: unknown) => caught as { code?: string; severity?: string },
+    );
+    expect(error?.code).toBe("53300");
+    expect(typeof error?.severity).toBe("string");
+  });
+
+  it("CA-082 GET /api/config answers 503 when the server refuses the connection with FATAL 53300 (shape path, not a driver code)", async () => {
+    const handler = makeConfigHandler({ session: sessionOn(makePostgresSessionStore(rejected)) });
+    await expect503(await handler(req("/api/config", generateToken())));
+  });
+
+  it("CA-082 GET /api/data/rev answers 503 when the server refuses the connection with FATAL 53300", async () => {
+    await expect503(
+      await dataWith(live, sessionOn(makePostgresSessionStore(rejected))).rev(
+        req("/api/data/rev", generateToken()),
+      ),
+    );
   });
 });
