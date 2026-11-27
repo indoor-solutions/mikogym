@@ -8,7 +8,7 @@
 
 **Fecha de corte y versión del sistema:** 2026-11-26 / andamiaje de la fase P0 (sin requisitos funcionales implementados); upstream openGym `e4a68a94c42a3c17cbd560d66ce2e46a7048ab99`
 
-**Estado documental:** Versión 0.2 aprobada por el responsable (2026-11-26) junto con el plan de implementación (secciones 1 a 17); línea base 1.0 tras la entrega de CU-001
+**Estado documental:** Versión 0.3 aprobada por el responsable (2026-11-27; la 0.2 se aprobó el 2026-11-26 junto con el plan de implementación, secciones 1 a 17); línea base 1.0 tras la entrega de CU-001
 
 > Nota de idioma: este SRS está en español profesional neutro (es de cara a las personas interesadas). ADR, CONTEXT.md y `docs/research/*` están en inglés. Los identificadores (OBJ, NEC, PROC, CU, RF, CA, RNF, INT, PD) siguen la plantilla. El contrato verificado de upstream, con referencias archivo:línea, está en `docs/research/opengym-api-contract.md`.
 
@@ -253,7 +253,7 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 - CA-015: Dadas dos cookies con el mismo nombre y valores distintos, cuando llega la petición, entonces se trata como no autenticada.
 - CA-016: Dada una instalación en http de desarrollo, cuando se emite la sesión, entonces la cookie se llama `gymsid` sin atributo Secure.
 - CA-071: Dada una sesión cuyo correo admitido ya no está en la lista de correos permitidos, cuando se llama a `/api/me`, `/api/data` o `/api/data/rev`, entonces responde 401 `{error:'not signed in'}` y `/api/config` responde `signed_in:false`; la lista se comprueba en cada petición y quitar un correo exige redesplegar tras cambiar `ALLOWED_EMAILS`.
-- CA-090: Dado un correo rechazado como `group`, o una sesión descartada porque su correo salió de la lista, cuando se vuelve a añadir ese correo, entonces las sesiones de ese correo siguen revocadas (`revoked_at`) y no reviven. Un rechazo `group` en el inicio de sesión revoca todas las sesiones vivas de esa identidad de Google (el mismo `sub`), incluidas las admitidas con otro correo aún permitido: la identidad es la unidad de revocación. Una sesión descartada por la verificación por petición (su correo salió de la lista) revoca solo las sesiones de los correos no listados (CA-005).
+- CA-090: Dado un correo rechazado como `group`, o una sesión descartada porque su correo salió de la lista, cuando se vuelve a añadir ese correo, entonces las sesiones de ese correo siguen revocadas (`revoked_at`) y no reviven; dado un rechazo `group` en el inicio de sesión de una identidad de Google (el mismo `sub`), cuando esa identidad tiene sesiones vivas admitidas con otro correo aún permitido, entonces esas sesiones también se revocan, porque la identidad es la unidad de revocación; dada una sesión descartada por la verificación por petición, cuando se ejecuta el barrido, entonces solo se revocan las sesiones de correos no listados (CA-005).
 
 **Prioridad y entrega:** Alta / CU-001 / MVP
 
@@ -589,16 +589,16 @@ Existe el andamiaje de la fase P0 (monorepo, SPA de upstream incorporado con com
 
 | **Requisito** | **Objetivo y caso** | **Tarea y entrega** | **Prueba y resultado** |
 |----|----|----|----|
-| RF-001 | OBJ-003 / CU-001 | pendiente | CA-001..CA-009, CA-073, CA-078..CA-080, CA-088, CA-089 / pendiente |
-| RF-002 | OBJ-003 / CU-001 | pendiente | CA-010..CA-016, CA-071, CA-090 / pendiente |
-| RF-003 | OBJ-001, OBJ-004 / CU-001 | pendiente | CA-017..CA-020, CA-081, CA-083 / pendiente |
-| RF-004 | OBJ-003 / CU-001 | pendiente | CA-021..CA-026 / pendiente |
-| RF-005 | OBJ-003 / CU-001 | pendiente | CA-027..CA-041, CA-072, CA-074, CA-082, CA-086 / pendiente |
+| RF-001 | OBJ-003 / CU-001 | implementado en P1 (local, sin desplegar) | CA-001..CA-009, CA-073, CA-078..CA-080, CA-088, CA-089 / commits a5cd45f..b6e2b7f; tests/integration, tests/e2e; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
+| RF-002 | OBJ-003 / CU-001 | implementado en P1 (local, sin desplegar) | CA-010..CA-016, CA-071, CA-090 / commits a5cd45f..b6e2b7f; tests/integration, tests/e2e; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
+| RF-003 | OBJ-001, OBJ-004 / CU-001 | implementado en P1 (local, sin desplegar) | CA-017..CA-020, CA-081, CA-083 / commits a5cd45f..b6e2b7f; tests/integration, tests/e2e; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
+| RF-004 | OBJ-003 / CU-001 | implementado en P1 (local, sin desplegar) | CA-021..CA-026 / commits a5cd45f..b6e2b7f; tests/integration, tests/e2e; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
+| RF-005 | OBJ-003 / CU-001 | implementado en P1 (local, sin desplegar) | CA-027..CA-041, CA-072, CA-074, CA-082, CA-086 / commits a5cd45f..b6e2b7f; tests/integration, tests/e2e; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
 | RF-006 | OBJ-003, OBJ-005 / CU-001 | pendiente | CA-042..CA-047, CA-076, CA-077, CA-087 / pendiente |
 | RF-007 | OBJ-004 / CU-001 | pendiente | CA-048..CA-051 / pendiente |
 | RF-008 | OBJ-001, OBJ-004, OBJ-005 / CU-001 | pendiente | CA-052..CA-058 / pendiente |
 | RF-009 | OBJ-004, OBJ-005 / CU-001 | pendiente | CA-059..CA-062, CA-070, CA-075 / pendiente |
-| RF-010 | OBJ-003 / CU-001 | pendiente | CA-063..CA-069 / pendiente |
+| RF-010 | OBJ-003 / CU-001 | implementado en P1 (local, sin desplegar) | CA-063..CA-069 / commits a5cd45f..b6e2b7f; tests/integration, tests/e2e; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
 | RNF-012 | OBJ-002, OBJ-003 / CU-001 | pendiente | CA-084, CA-085, CA-091 / pendiente |
 | RNF-001..RNF-011 | todos | pendiente | según la verificación de cada RNF en 6 1 / pendiente |
 
@@ -617,6 +617,7 @@ Una tarjeta por tarea con el id del requisito, criterios de aceptación y depend
 | **Cambio** | **Fecha y aprobación** | **Impacto** |
 |----|----|----|
 | Versión 0.2: reconciliación con el plan de implementación (ver Control de versiones); CA-070 a CA-091, RNF-012 y modelo de datos 6.2 | 2026-11-26, Martin Perez | Sin cambio de alcance; ajusta CA-008, CA-052, CA-054, RNF-002, RNF-008, PD-01, PD-03 |
+| Versión 0.3: CA-090 enmendado tras la revisión de implementación de P1 (JA-003/JB-003) | 2026-11-27, Martin Perez | Sin cambio de alcance; un rechazo `group` revoca todas las sesiones de la identidad de Google |
 
 ## 8 2 Registro de entrega y aceptación
 
