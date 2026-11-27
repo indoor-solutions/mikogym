@@ -40,15 +40,23 @@ export function parseConfig(source: Source): Config {
   const supabaseUrl = source.SUPABASE_URL?.trim();
   const publishableKey = source.SUPABASE_PUBLISHABLE_KEY?.trim();
   const secretKey = source.SUPABASE_SECRET_KEY?.trim();
+  const allowList = parseAllowList(source.ALLOWED_EMAILS);
+  const onVercel = Boolean(source.VERCEL);
+  // CA-090: an empty list admits nobody. On Vercel that is a misconfiguration, never a valid deployment.
+  if (onVercel && allowList.size === 0) {
+    throw new Error(
+      "ALLOWED_EMAILS is required on Vercel: set at least one admitted e-mail (see .env.example)",
+    );
+  }
   return {
     databaseUrl,
     origin: url.origin,
-    allowList: parseAllowList(source.ALLOWED_EMAILS),
+    allowList,
     supabase:
       supabaseUrl && publishableKey && secretKey
         ? { url: supabaseUrl, publishableKey, secretKey }
         : null,
-    onVercel: Boolean(source.VERCEL),
+    onVercel,
   };
 }
 

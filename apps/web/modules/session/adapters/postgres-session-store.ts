@@ -26,6 +26,9 @@ export function makePostgresSessionStore(sql: Sql): SessionStore {
       const listed = [...allowList].map((email) => email.toLowerCase());
       if (!listed.includes(row.admitted_email.toLowerCase())) {
         // D10 / CA-090: revoke every live session of any unlisted e-mail, so a later re-add never revives them.
+        // An EMPTY list is a misconfiguration, not a decision: `<> all('{}')` is true for every row and would revoke
+        // every session for good. Refuse (fail closed) without sweeping.
+        if (listed.length === 0) return null;
         try {
           await sql`
             update public.app_sessions set revoked_at = now()

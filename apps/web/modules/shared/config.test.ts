@@ -48,6 +48,7 @@ describe("RF-001 config allow-list", () => {
       SUPABASE_PUBLISHABLE_KEY: "pk",
       SUPABASE_SECRET_KEY: "sk",
       VERCEL: "1",
+      ALLOWED_EMAILS: "ana@x.test",
     });
     expect(parsed.supabase).toEqual({
       url: "http://127.0.0.1:55621",
@@ -57,5 +58,19 @@ describe("RF-001 config allow-list", () => {
     expect(parsed.onVercel).toBe(true);
     expect(parseConfig(VALID).onVercel).toBe(false);
     expect(parseConfig(VALID).supabase).toBeNull();
+  });
+
+  it("CA-090 an empty ALLOWED_EMAILS on Vercel fails fast naming ALLOWED_EMAILS", () => {
+    expect(() => parseConfig({ ...VALID, VERCEL: "1" })).toThrow(/ALLOWED_EMAILS/);
+    expect(() => parseConfig({ ...VALID, VERCEL: "1", ALLOWED_EMAILS: " , " })).toThrow(
+      /ALLOWED_EMAILS/,
+    );
+    expect(
+      parseConfig({ ...VALID, VERCEL: "1", ALLOWED_EMAILS: "ana@x.test" }).allowList.size,
+    ).toBe(1);
+  });
+
+  it("CA-090 an empty ALLOWED_EMAILS off Vercel (local, test) stays accepted", () => {
+    expect(parseConfig(VALID).allowList.size).toBe(0);
   });
 });

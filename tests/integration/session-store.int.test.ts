@@ -117,6 +117,19 @@ describe("RF-002 session store (integration)", () => {
     expect(await store.resolve(hashToken(neverResolved), list)).toBeNull();
   });
 
+  it("CA-090 an empty allow-list refuses the session (fail closed) but revokes no other session", async () => {
+    const a = await profile();
+    const b = await profile();
+    const asked = await session(a, "ana@x.test");
+    const other = await session(b, "beto@x.test");
+    expect(await store.resolve(hashToken(asked), parseAllowList(""))).toBeNull();
+    expect(await revokedAt(asked)).toBeNull();
+    expect(await revokedAt(other)).toBeNull();
+    // Once the list is back, both sessions are still alive.
+    expect((await store.resolve(hashToken(other), list))?.profileId).toBe(b);
+    expect((await store.resolve(hashToken(asked), list))?.profileId).toBe(a);
+  });
+
   it("RF-002 revokeAllForProfile never touches another profile's sessions", async () => {
     const a = await profile();
     const b = await profile();
