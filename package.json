@@ -20,7 +20,7 @@
     "test:unit": "vitest run --project unit --coverage",
     "test:integration": "vitest run --project integration -t '^(?!.*@pooled)'",
     "test:integration:pooled": "vitest run --project integration -t '@pooled'",
-    "test:spa": "npm --prefix vendor/opengym/frontend exec -- vitest run --maxWorkers=50% && npm --prefix vendor/opengym/frontend run check:native-localizations",
+    "test:spa": "cd vendor/opengym/frontend && npm exec -- vitest run --maxWorkers=50% && npm run check:native-localizations",
     "test:e2e": "playwright test",
     "test": "pnpm test:unit && pnpm test:integration && pnpm test:e2e",
     "db:start": "supabase start -x analytics,edge-runtime,imgproxy,inbucket,realtime,studio,vector",

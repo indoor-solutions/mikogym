@@ -207,7 +207,7 @@ Owner decisions that block a task are marked **[Dn]** (section 12). A task carry
 - **Files:**
   - `vitest.config.mts`: precedent projects `unit` and `integration` (`fileParallelism:false`, global setup), coverage v8 on `packages/domain/src` and `apps/web/modules`.
   - `playwright.config.ts`: `devices["iPhone 15"]`, workers 1. `webServer` runs `pnpm build && pnpm start:e2e` on `127.0.0.1:3103` with `AUTH_IDENTITY_PROVIDER=fake`, `ORIGIN=http://127.0.0.1:3103`, `ALLOWED_EMAILS=ana@e2e.test,beto@e2e.test`, `DATABASE_URL` local.
-  - Root script `test:spa` = `npm --prefix vendor/opengym/frontend exec -- vitest run --maxWorkers=50% && npm --prefix vendor/opengym/frontend run check:native-localizations`.
+  - Root script `test:spa` = `cd vendor/opengym/frontend && npm exec -- vitest run --maxWorkers=50% && npm run check:native-localizations`. `cd` is required: `npm --prefix <dir> exec` keeps the caller's cwd, so vitest would load the root `vitest.config.mts` instead of the SPA config (first CI run 46013725836 failed this way).
   - `tests/e2e/smoke.spec.ts`.
 - **Tests:**
   ```
