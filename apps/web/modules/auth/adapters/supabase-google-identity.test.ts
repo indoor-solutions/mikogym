@@ -184,4 +184,54 @@ describe("RF-001 Supabase adapter complete", () => {
     await provider.discard({ providerUserId: "u7" });
     expect(deleted).toEqual(["u7"]);
   });
+
+  describe("RF-006 discard classifies the admin answer (A-09)", () => {
+    const withAdmin = (deleteUser: () => Promise<unknown>) =>
+      makeSupabaseGoogleIdentity({
+        createClient: () => {
+          throw new Error("not used");
+        },
+        admin: { auth: { admin: { deleteUser } } } as unknown as SupabaseClient,
+      });
+
+    it("RF-006 adapter: admin 404 is success; 401, 403, 429, 5xx and network errors are failures", async () => {
+      await expect(
+        withAdmin(async () => ({ data: null, error: { status: 404, message: "gone" } })).discard({
+          providerUserId: "u1",
+        }),
+      ).resolves.toBeUndefined();
+      await expect(
+        withAdmin(async () => ({
+          data: null,
+          error: { status: 404, code: "user_not_found", message: "gone" },
+        })).discard({ providerUserId: "u1" }),
+      ).resolves.toBeUndefined();
+
+      for (const status of [400, 401, 403, 422, 429, 500, 502, 503]) {
+        await expect(
+          withAdmin(async () => ({ data: null, error: { status, message: "no" } })).discard({
+            providerUserId: "u1",
+          }),
+          `status ${status}`,
+        ).rejects.toThrow(/Could not discard/);
+      }
+      // a fetch that never got an answer (supabase-js reports status 0) or one that throws outright
+      await expect(
+        withAdmin(async () => ({
+          data: null,
+          error: { name: "AuthRetryableFetchError", status: 0, message: "fetch failed" },
+        })).discard({ providerUserId: "u1" }),
+      ).rejects.toThrow(/Could not discard/);
+      await expect(
+        withAdmin(async () => ({ data: null, error: { message: "no status at all" } })).discard({
+          providerUserId: "u1",
+        }),
+      ).rejects.toThrow(/Could not discard/);
+      await expect(
+        withAdmin(async () => {
+          throw new TypeError("network down");
+        }).discard({ providerUserId: "u1" }),
+      ).rejects.toThrow();
+    });
+  });
 });

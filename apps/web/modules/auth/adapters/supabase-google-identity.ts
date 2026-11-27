@@ -136,9 +136,22 @@ export function makeSupabaseGoogleIdentity(deps: SupabaseGoogleDeps): IdentityPr
       }
     },
 
+    /**
+     * Deletes the Supabase user. A 404 (already gone) is success so a retry after a partial failure converges (A-09);
+     * every other answer, and a call that never got one, throws.
+     */
     async discard({ providerUserId }) {
-      const { error } = await deps.admin.auth.admin.deleteUser(providerUserId);
-      if (error) throw new Error(`Could not discard the provider user: ${error.message}`);
+      let error: { status?: number; code?: string; message?: string } | null;
+      try {
+        ({ error } = await deps.admin.auth.admin.deleteUser(providerUserId));
+      } catch (thrown) {
+        throw new Error(
+          `Could not discard the provider user: ${thrown instanceof Error ? thrown.message : "unreachable"}`,
+        );
+      }
+      if (error && error.status !== 404 && error.code !== "user_not_found") {
+        throw new Error(`Could not discard the provider user: ${error.message}`);
+      }
     },
   };
 }

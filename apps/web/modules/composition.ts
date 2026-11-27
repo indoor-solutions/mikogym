@@ -6,6 +6,8 @@ import { makePostgresFlowStore } from "./auth/adapters/postgres-flow-store";
 import { makePostgresProfileDirectory } from "./auth/adapters/postgres-profile-directory";
 import { selectIdentityProvider } from "./auth/adapters/select-identity-provider";
 import { createSupabaseGoogleIdentity } from "./auth/adapters/supabase-google-identity";
+import { makePostgresAccountRepository } from "./account/adapters/postgres-account-repository";
+import { makeDeleteAccountHandler } from "./account/http/delete";
 import { makeMeHandler } from "./auth/http/me";
 import { makeOidcCallbackHandler } from "./auth/http/oidc-callback";
 import { makeOidcStartHandler } from "./auth/http/oidc-start";
@@ -97,6 +99,17 @@ export const logoutAllHandler = memo(() =>
     store: sessionStore(),
     session: currentSession,
     origin: config.get().origin,
+  }),
+);
+
+export const deleteAccountHandler = memo(() =>
+  makeDeleteAccountHandler({
+    session: currentSession,
+    profiles: profileDirectory(),
+    repo: makePostgresAccountRepository(sql()),
+    identity: identityProvider(),
+    origin: config.get().origin,
+    now: () => new Date(),
   }),
 );
 
