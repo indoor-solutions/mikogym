@@ -21,7 +21,11 @@ export type SupabaseGoogleDeps = {
   createClient: (storage: AuthStorage) => SupabaseClient;
   /** Server-only client with the secret key, used only to delete discarded auth users. */
   admin: SupabaseClient;
+  /** Upper bound for the admin delete call (default 5 s): it runs inside the account-delete transaction. */
+  discardTimeoutMs?: number;
 };
+
+const DISCARD_TIMEOUT_MS = 5000;
 
 const pkceCookieName = (secure: boolean) => (secure ? "__Host-gympkce" : "gympkce");
 
@@ -137,19 +141,30 @@ export function makeSupabaseGoogleIdentity(deps: SupabaseGoogleDeps): IdentityPr
     },
 
     /**
-     * Deletes the Supabase user. A 404 (already gone) is success so a retry after a partial failure converges (A-09);
-     * every other answer, and a call that never got one, throws.
+     * Deletes the Supabase user. Only a 404 whose code is `user_not_found` (already gone) is success, so a retry after a
+     * partial failure converges (A-09); every other answer, a call that never got one, and a call slower than the
+     * timeout, throws.
      */
     async discard({ providerUserId }) {
+      const timeoutMs = deps.discardTimeoutMs ?? DISCARD_TIMEOUT_MS;
       let error: { status?: number; code?: string; message?: string } | null;
       try {
-        ({ error } = await deps.admin.auth.admin.deleteUser(providerUserId));
+        const timeout = AbortSignal.timeout(timeoutMs);
+        const expired = new Promise<never>((_, reject) => {
+          timeout.addEventListener("abort", () =>
+            reject(new Error(`timed out after ${timeoutMs} ms`)),
+          );
+        });
+        ({ error } = await Promise.race([
+          deps.admin.auth.admin.deleteUser(providerUserId),
+          expired,
+        ]));
       } catch (thrown) {
         throw new Error(
           `Could not discard the provider user: ${thrown instanceof Error ? thrown.message : "unreachable"}`,
         );
       }
-      if (error && error.status !== 404 && error.code !== "user_not_found") {
+      if (error && !(error.status === 404 && error.code === "user_not_found")) {
         throw new Error(`Could not discard the provider user: ${error.message}`);
       }
     },
@@ -176,6 +191,11 @@ export function createSupabaseGoogleIdentity(env: {
       }),
     admin: createClient(env.url, env.secretKey, {
       auth: { persistSession: false, autoRefreshToken: false },
+      // The socket is cut too, not just the wait (the delete runs inside a row-locking transaction).
+      global: {
+        fetch: (input, init) =>
+          fetch(input, { ...init, signal: AbortSignal.timeout(DISCARD_TIMEOUT_MS) }),
+      },
     }),
   });
 }

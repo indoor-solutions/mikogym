@@ -239,6 +239,48 @@ describe("RF-006 POST /api/account/delete", () => {
     }
   });
 
+  it("RF-006 an admin delete that never answers is cut off, answers 503, mutates nothing and releases the row locks", async () => {
+    const ana = await member("Ana", "ana@x.test");
+    const before = await snapshot();
+    const hanging = makeSupabaseGoogleIdentity({
+      createClient: () => {
+        throw new Error("not used");
+      },
+      admin: {
+        auth: { admin: { deleteUser: () => new Promise(() => undefined) } },
+      } as never,
+      discardTimeoutMs: 50,
+    });
+    const response = await call(handlerWith({ identity: hanging }), ana, {
+      name: "Ana",
+      provider: true,
+    });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "service unavailable" });
+    expect(await snapshot()).toEqual(before);
+    // the FOR UPDATE lock is gone: a retry through a healthy provider converges
+    const retry = await call(handlerWith(), ana, { name: "Ana", provider: true });
+    expect(retry.status).toBe(200);
+  });
+
+  it("CA-076 a bare 404 without the user_not_found code answers 503 and mutates nothing", async () => {
+    const ana = await member("Ana", "ana@x.test");
+    const before = await snapshot();
+    const identity = makeSupabaseGoogleIdentity({
+      createClient: () => {
+        throw new Error("not used");
+      },
+      admin: {
+        auth: {
+          admin: { deleteUser: async () => ({ data: null, error: { status: 404, message: "?" } }) },
+        },
+      } as never,
+    });
+    const response = await call(handlerWith({ identity }), ana, { name: "Ana", provider: true });
+    expect(response.status).toBe(503);
+    expect(await snapshot()).toEqual(before);
+  });
+
   it("RF-006 another profile's rows are untouched", async () => {
     const ana = await member("Ana", "ana@x.test");
     const beto = await member("Beto", "beto@x.test");

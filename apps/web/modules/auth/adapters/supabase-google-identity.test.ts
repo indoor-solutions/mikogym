@@ -194,12 +194,37 @@ describe("RF-001 Supabase adapter complete", () => {
         admin: { auth: { admin: { deleteUser } } } as unknown as SupabaseClient,
       });
 
+    it("RF-006 adapter: only a 404 with code user_not_found means already gone; a bare or differently-coded 404 throws", async () => {
+      // GoTrue answers {"code":404,"error_code":"user_not_found"}; supabase-js maps it to status 404 + code.
+      for (const error of [
+        { status: 404, message: "gone" },
+        { status: 404, code: "route_not_found", message: "no route" },
+        { status: 404, code: "validation_failed", message: "bad id" },
+        { code: "user_not_found", message: "no status" },
+      ]) {
+        await expect(
+          withAdmin(async () => ({ data: null, error })).discard({ providerUserId: "u1" }),
+          JSON.stringify(error),
+        ).rejects.toThrow(/Could not discard/);
+      }
+    });
+
+    it("RF-006 adapter: a deleteUser call that never answers is cut off after the timeout and throws", async () => {
+      const hanging = makeSupabaseGoogleIdentity({
+        createClient: () => {
+          throw new Error("not used");
+        },
+        admin: {
+          auth: { admin: { deleteUser: () => new Promise(() => undefined) } },
+        } as unknown as SupabaseClient,
+        discardTimeoutMs: 30,
+      });
+      await expect(hanging.discard({ providerUserId: "u1" })).rejects.toThrow(
+        /Could not discard the provider user: .*timed out/,
+      );
+    });
+
     it("RF-006 adapter: admin 404 is success; 401, 403, 429, 5xx and network errors are failures", async () => {
-      await expect(
-        withAdmin(async () => ({ data: null, error: { status: 404, message: "gone" } })).discard({
-          providerUserId: "u1",
-        }),
-      ).resolves.toBeUndefined();
       await expect(
         withAdmin(async () => ({
           data: null,
