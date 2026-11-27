@@ -13,3 +13,7 @@ Each profile has one `profile_state` row (`state` jsonb, `rev`). `PUT /api/data`
 
 - A re-vendoring must diff `api/sync-stamps.js` and `commitState`; the parity test upstream (`sync-stamps-parity.test.js`) keeps running.
 - Request body cap is an open risk (SRS PD-01).
+
+## Amendment 2026-11-26 (SRS 0.2)
+
+- State is text; `rev`/`wid` columns are read by `/api/data/rev` without touching the state text. Body cap is 4,000,000 bytes.

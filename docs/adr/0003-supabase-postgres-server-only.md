@@ -13,3 +13,7 @@ Data lives in Supabase Postgres. Migrations are SQL files in `supabase/migration
 
 - `state` is stored whole in one jsonb row; upstream's own bookkeeping keys (`_rev`, `_wid`, `_wids`, `_unstamped`, `_prior`) live inside it.
 - Isolation is application-enforced: every query filters by the session's profile id, with an integration test using two profiles.
+
+## Amendment 2026-11-26 (SRS 0.2)
+
+- `profile_state.state` is stored as text (exact JSON written); `rev` and `wid` are plain columns written in the same UPDATE.

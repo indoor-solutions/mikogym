@@ -13,3 +13,7 @@ The 13,108 exercise files (6,554 `still/*.webp` + 6,554 `clip/*.mp4`, at most 18
 
 - NOTICE.md forbids hotlinking and a public CDN. Resolved (SRS PD-03, 2026-11-26): the bucket is private; `/exercise-media/*` checks the app session and answers 302 to a short-lived signed URL, so no public or hotlinkable URL exists.
 - Free-tier Storage size and egress limits are not verified (SRS PD-04).
+
+## Amendment 2026-11-26 (SRS 0.2)
+
+- D4: `/exercise-media/*` is a same-origin proxy that checks the app session and streams from private Storage with `Range` support; no signed URL, no CDN.

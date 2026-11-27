@@ -14,3 +14,7 @@ Supabase Auth is used only for the Google PKCE exchange (mikotareas ADR 0011 pat
 
 - Allow-list denial maps to the SPA's `group` error code, the closest wording the SPA has (frontend/src/lib/oidc.js:40).
 - Changing the family is an env change plus deploy.
+
+## Amendment 2026-11-26 (SRS 0.2)
+
+- Reauth uses `prompt=select_account` (Google offers no stronger prompt); this is weaker than upstream `max_age`/`auth_time`. Sessions store only a SHA-256 hash and the admitted e-mail, re-checked on every request.

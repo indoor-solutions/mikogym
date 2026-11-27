@@ -14,3 +14,7 @@ The repository is a pnpm workspaces monorepo: `apps/web` (Next.js 16 App Router,
 
 - The SPA build is a prebuild step whose output is served as static assets; `apps/web` never imports SPA code at runtime.
 - Upstream `api/coach/core/*` stays in the tree because the SPA imports it at build time (ADR 0002).
+
+## Amendment 2026-11-26 (SRS 0.2)
+
+- D6: native directories are kept; the web app serves the SPA build from `apps/web/public`.

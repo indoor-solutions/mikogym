@@ -4,11 +4,11 @@
 
 **Responsable del documento:** Martin Perez, redactado con Claude (Sonnet 5.5)
 
-**Versión y fecha:** 0.1 / 2026-11-26
+**Versión y fecha:** 0.2 / 2026-11-26
 
-**Fecha de corte y versión del sistema:** 2026-11-26 / sin código (proyecto nuevo); upstream openGym `e4a68a94c42a3c17cbd560d66ce2e46a7048ab99`
+**Fecha de corte y versión del sistema:** 2026-11-26 / andamiaje de la fase P0 (sin requisitos funcionales implementados); upstream openGym `e4a68a94c42a3c17cbd560d66ce2e46a7048ab99`
 
-**Estado documental:** Borrador aprobado por el responsable (2026-11-26); línea base 1.0 tras la entrega de CU-001
+**Estado documental:** Versión 0.2 aprobada por el responsable (2026-11-26) junto con el plan de implementación (secciones 1 a 17); línea base 1.0 tras la entrega de CU-001
 
 > Nota de idioma: este SRS está en español profesional neutro (es de cara a las personas interesadas). ADR, CONTEXT.md y `docs/research/*` están en inglés. Los identificadores (OBJ, NEC, PROC, CU, RF, CA, RNF, INT, PD) siguen la plantilla. El contrato verificado de upstream, con referencias archivo:línea, está en `docs/research/opengym-api-contract.md`.
 
@@ -18,6 +18,7 @@
 |----|----|----|
 | 0.1 / 2026-11-26 | Alcance, objetivos, necesidades, glosario, CU-001, RF-001..RF-010, RNF-001..RNF-011, INT-001..INT-006, decisiones pendientes PD-01..PD-05 | Claude (borrador) / decisiones de producto y arquitectura aprobadas por el responsable el 2026-11-26; este documento pendiente de aprobación |
 | 0.1 / 2026-11-26 | Aprobación del documento y de los ADR 0001-0009; PD-03 resuelto: bucket privado, `/exercise-media/*` valida la sesión y redirige a una URL firmada de corta duración | Martin Perez (aprobado en sesión, 2026-11-26) |
+| 0.2 / 2026-11-26 | Reconciliación con el plan de implementación (decisiones D1 a D15 y rondas de revisión 1 a 3): CA-008 sin `nonce` (Supabase es dueño del intercambio con Google); CA-052 con "Iniciar sesión con Google"; CA-054 sin nombres de caché del service worker; RNF-002 y RNF-008 con tope de 4,000,000 bytes (PD-01 resuelto); PD-03 enmendado a proxy del mismo origen con comprobación de sesión; reautenticación con `prompt=select_account`; modelo de datos 6.2 actualizado (`state` como texto, `rev` y `wid` en columnas, `name_key`, `auth_user_id`, `admitted_email`, `oidc_flows`, `keepalive`); nuevos CA-070 a CA-091 y RNF-012 (continuidad) | Claude (Sonnet 5.5) / aprobado por el responsable (Martin Perez) el 2026-11-26 |
 
 # 1 Introducción
 
@@ -107,7 +108,7 @@
 | SPA de openGym | Frontend de upstream incluido en el repositorio y compilado solo para cliente. |
 | Upstream | Proyecto openGym en el commit fijado `e4a68a94`. Se actualiza solo por reincorporación manual. |
 | Sujeto de Google | Identificador estable de la cuenta de Google (`sub`); identifica al perfil, el correo solo concede admisión. |
-| Reautenticación | Nuevo inicio de sesión con Google (`prompt=login`) en los últimos 5 minutos, exigido antes de eliminar la cuenta. |
+| Reautenticación | Nuevo inicio de sesión con Google (`prompt=select_account`, el mismo sujeto) en los últimos 5 minutos, exigido antes de eliminar la cuenta. Demuestra que el navegador aún completa un inicio de sesión de Google como ese sujeto; no exige reescribir la contraseña. |
 | Medios de ejercicios | Imágenes (`still/*.webp`) y clips (`clip/*.mp4`) de Gym visual, máximo 180 px, sin modificar. |
 | Parche | Desviación numerada y documentada del código de upstream (`vendor/PATCHES.md`). |
 
@@ -159,7 +160,7 @@
 
 **Disparador:** Abre la URL de la aplicación.
 
-**Flujo principal:** 1. El SPA consulta `GET /api/config`; con `signed_in:false` omite `/api/me` y muestra solo "Continuar con Google" (RF-003, RF-008).\
+**Flujo principal:** 1. El SPA consulta `GET /api/config`; con `signed_in:false` omite `/api/me` y muestra solo "Iniciar sesión con Google" (RF-003, RF-008).\
 2. La persona pulsa el botón; el SPA va a `GET /api/oidc/start`, que redirige a Google con PKCE (RF-001).\
 3. Google devuelve a `GET /api/oidc/callback`; el sistema valida el estado, intercambia el código, comprueba la lista permitida, crea el perfil si es el primer inicio (RF-004) y emite la cookie de sesión (RF-002).\
 4. El sistema redirige a `/?oidc=signed-in#/`; el SPA llama a `GET /api/me` (RF-004).\
@@ -181,9 +182,9 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 
 | **Pregunta** | **Responsable y fecha** | **Impacto si no se resuelve** |
 |----|----|----|
-| PD-01: ¿El límite de tamaño del cuerpo de petición de las funciones de Vercel admite el límite de 5 MB de upstream (`MAX_BODY`, server.js:140) para `PUT /api/data`? No verificado con la documentación de Vercel (una búsqueda en su documentación no devolvió el límite). | Martin Perez, antes de RF-005 en producción | Un estado de entrenamiento grande daría 413 y la sincronización se detendría en silencio para ese perfil (RNF-008) |
+| PD-01: RESUELTO (2026-11-26): las funciones de Vercel limitan el cuerpo de petición y de respuesta a 4,5 MB; el tope de `PUT /api/data` pasa a 4,000,000 bytes (RNF-002, RNF-008) y el SPA ya avisa ante un 413 (`useStore.js:923`). | Martin Perez, aprobado 2026-11-26 | — |
 | PD-02: Lista de los 4 correos permitidos. Es configuración (`ALLOWED_EMAILS`), se facilita en el despliegue y no se guarda en el repositorio. | Martin Perez, al desplegar | No se puede iniciar sesión en producción (RF-001) |
-| PD-03: RESUELTO (2026-11-26): bucket privado; `/exercise-media/*` valida la sesión y responde 302 a una URL firmada de corta duración, sin CDN público ni enlace directo (respeta `NOTICE.md` líneas 59-60). | Martin Perez, aprobado 2026-11-26 | — |
+| PD-03: RESUELTO (2026-11-26; enmendado en 0.2): bucket privado; `/exercise-media/*` es un proxy del mismo origen que valida la sesión de la app y transmite el archivo desde Storage (con `Range`), sin URL pública ni enlazable y sin CDN (respeta `NOTICE.md` líneas 59-60); así la caché del service worker del SPA sigue sirviendo los medios sin conexión. | Martin Perez, aprobado 2026-11-26 | — |
 | PD-04: Límites de almacenamiento y de transferencia de Supabase gratuito frente a 215 MB y 13.108 archivos. No verificado. | Martin Perez, antes de RF-009 | RF-009 o RNF-001 podrían no cumplirse |
 | PD-05: URL del repositorio público que enlazará el parche P4 (código fuente). | Martin Perez, antes de RF-008 | RF-008 CA-056 no verificable; riesgo AGPL |
 
@@ -197,7 +198,7 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 
 **Origen y propósito:** NEC-002 / NEC-003 / OBJ-003 / CU-001
 
-**Entradas y validaciones:** `GET /api/oidc/start?mode=web|reauth` (otro valor: 400 `unknown mode`). Flujo de código con PKCE S256, `state`, `nonce` y cookie de flujo `__Host-gymoidc` (`gymoidc` en http), HttpOnly, SameSite=Lax, Max-Age 600. El correo debe estar verificado y coincidir sin distinguir mayúsculas con la lista. La identidad es el sujeto de Google.
+**Entradas y validaciones:** `GET /api/oidc/start?mode=web|reauth` (otro valor: 400 `unknown mode`). Flujo de código con PKCE S256 que atiende Supabase Auth (dueño del intercambio con Google), `state` propio de la aplicación y cookie de flujo `__Host-gymoidc` (`gymoidc` en http), HttpOnly, SameSite=Lax, Max-Age 600. El correo debe estar verificado y coincidir sin distinguir mayúsculas con la lista. La identidad es el sujeto de Google.
 
 **Reglas y permisos:** Sin contraseñas, passkeys ni otro proveedor. Supabase Auth solo participa en el intercambio PKCE; la identidad se lee de la identidad `google` (`identity_data`), no de `user_metadata`.
 
@@ -211,8 +212,14 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 - CA-005: Dado un perfil existente cuyo sujeto de Google vuelve con un correo distinto pero aún permitido, cuando inicia sesión, entonces entra en el mismo perfil (no se crea otro).
 - CA-006: Dada una devolución con `state` desconocido, usado o caducado, o sin la cookie de flujo correcta, cuando llega a `/api/oidc/callback`, entonces recibe 302 a `/?oidc-error=state#/` sin sesión.
 - CA-007: Dada una devolución de Google con `error=access_denied`, cuando llega al callback, entonces recibe `oidc-error=cancelled`.
-- CA-008: Dada una petición a `/api/oidc/start`, cuando se atiende, entonces responde 302 al proveedor con `code_challenge_method=S256`, `state`, `nonce` y la cookie de flujo con los atributos indicados.
+- CA-008: Dada una petición a `/api/oidc/start`, cuando se atiende, entonces responde 302 a la URL de autorización de Supabase con `code_challenge_method=S256` (sin distinguir mayúsculas), el `state` propio de la aplicación y la cookie de flujo con los atributos indicados.
 - CA-009: Dado `mode` distinto de `web` y `reauth`, cuando se llama a `/api/oidc/start`, entonces responde 400 `{error:'unknown mode'}`.
+- CA-073: Dadas más de 30 peticiones a `/api/oidc/start` en 60 s desde una misma dirección de cliente (los flujos ya consumidos también cuentan), cuando llega la siguiente, entonces responde 302 a `/?oidc-error=throttled#/` y otra dirección no queda limitada; en Vercel la dirección es solo el primer salto de `x-vercel-forwarded-for` y solo se guarda su hash.
+- CA-078: Dada una devolución con `error=access_denied` y un `state` ausente o desconocido, cuando llega a `/api/oidc/callback`, entonces recibe `oidc-error=state` porque el flujo se reclama antes de leer `error`.
+- CA-079: Dado un fallo del proveedor al iniciar el flujo, cuando se llama a `/api/oidc/start`, entonces responde 302 a `/?oidc-error=provider#/`.
+- CA-080: Dado un fallo en el intercambio del código con el proveedor, cuando llega a `/api/oidc/callback`, entonces recibe `oidc-error=token` sin sesión.
+- CA-088: Dadas direcciones de cliente IPv4 mapeadas en IPv6 o direcciones IPv6, cuando se aplica el límite, entonces la IPv4 mapeada cuenta como su IPv4, las IPv6 del mismo /64 comparten cubo y un valor malformado cuenta como `unknown` sin lanzar error.
+- CA-089: Dada una avalancha de flujos desde muchas direcciones, cuando una dirección nueva inicia sesión, entonces nunca se le rechaza por tabla llena: se podan los flujos caducados y los usados hace más de 60 s y, por encima de 5,000 filas sin caducar, se expulsan solo filas no usadas de las direcciones con más filas.
 
 **Prioridad y entrega:** Alta / CU-001 / MVP
 
@@ -244,6 +251,8 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 - CA-014: Dado un perfil con varias sesiones, cuando una llama a `POST /api/logout/all`, entonces todas quedan revocadas y responde 200 `{ok:true}`.
 - CA-015: Dadas dos cookies con el mismo nombre y valores distintos, cuando llega la petición, entonces se trata como no autenticada.
 - CA-016: Dada una instalación en http de desarrollo, cuando se emite la sesión, entonces la cookie se llama `gymsid` sin atributo Secure.
+- CA-071: Dada una sesión cuyo correo admitido ya no está en la lista de correos permitidos, cuando se llama a `/api/me`, `/api/data` o `/api/data/rev`, entonces responde 401 `{error:'not signed in'}` y `/api/config` responde `signed_in:false`; la lista se comprueba en cada petición y quitar un correo exige redesplegar tras cambiar `ALLOWED_EMAILS`.
+- CA-090: Dado un correo rechazado como `group`, o una sesión descartada porque su correo salió de la lista, cuando se vuelve a añadir ese correo, entonces las sesiones de ese correo siguen revocadas (`revoked_at`) y no reviven; una sesión del mismo perfil admitida con otro correo aún permitido sigue válida (CA-005).
 
 **Prioridad y entrega:** Alta / CU-001 / MVP
 
@@ -272,6 +281,8 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 - CA-018: Dada una sesión válida, cuando se llama a `/api/config`, entonces `signed_in` es `true` y no aparece ninguna clave de función desactivada.
 - CA-019: Dada la configuración mínima, cuando el SPA arranca y la persona usa la app con sesión, entonces la traza de red no contiene llamadas a `/api/coach`, `/api/integrations`, `/api/sharing`, `/api/trainer`, `/api/tokens`, `/api/calendar` ni `/api/media`.
 - CA-020: Dado `POST /api/activity`, cuando el servidor responde 404, entonces el SPA no muestra error (llamada con `.catch` silencioso).
+- CA-081: Dada una petición a `GET /api/health`, cuando se atiende, entonces responde 200 `{ok:true}` sin requerir sesión.
+- CA-083: Dada una ruta de `/api` que no existe, cuando se llama con cualquier método, entonces responde 404 `{error:'not found'}` con `Cache-Control: no-store`.
 
 **Prioridad y entrega:** Alta / CU-001 / MVP
 
@@ -319,7 +330,7 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 
 **Origen y propósito:** NEC-004 / OBJ-003 / CU-001
 
-**Entradas y validaciones:** `GET /api/data`, `GET /api/data/rev`, `PUT /api/data` con cuerpo `{state, baseRev?, baseWid?, stamped?}`. Cuerpo JSON con `Content-Type: application/json`. `state` debe ser objeto; si solo trae `_rev`/`_ts`: 400 `state required`. `workouts` y `routines` deben ser arreglo o `null`, si no: 400 `invalid state`. Las entradas que no sean objetos se descartan. Límite de cuerpo 5 MB upstream: 413 (PD-01).
+**Entradas y validaciones:** `GET /api/data`, `GET /api/data/rev`, `PUT /api/data` con cuerpo `{state, baseRev?, baseWid?, stamped?}`. Cuerpo JSON con `Content-Type: application/json`. `state` debe ser objeto; si solo trae `_rev`/`_ts`: 400 `state required`. `workouts` y `routines` deben ser arreglo o `null`, si no: 400 `invalid state`. Las entradas que no sean objetos se descartan. Límite de cuerpo 4,000,000 bytes: 413 `body too large` (RNF-008, PD-01 resuelto).
 
 **Reglas y permisos:** Solo el propio perfil. Comparación y escritura en una sola transacción con bloqueo de fila; la precomprobación es solo orientativa. El servidor es dueño de `_rev` (= actual + 1; actual + 2 si `stampPut` repuso contenido a un escritor sin sellos), `_wid` (8 bytes aleatorios en hex), `_wids` (antecesores, máximo 50), elimina `state.active` y mantiene `resetAt` monótono con `resetIds`. Se reutiliza sin cambios `stampPut` de `api/sync-stamps.js`.
 
@@ -341,6 +352,10 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 - CA-039: Dados más de 50 escrituras, cuando se guarda, entonces `_wids` conserva solo los últimos 50 antecesores.
 - CA-040: Dado un estado con `_unstamped` y `_prior` almacenados, cuando se sirve por `GET` o en un 409, entonces esas claves no aparecen.
 - CA-041: Dado `stampPut` con contenido repuesto a un escritor sin sellos, cuando se guarda, entonces `_rev` almacenado es actual + 2 y la respuesta indica `rev` actual + 1.
+- CA-072: Dado un `PUT` válido cuyo estado almacenado resultante (tras reposición y fusión) haría que la respuesta `{state, rev}` supere 4,000,000 bytes, cuando se llama, entonces responde 413 `body too large` y la fila queda idéntica.
+- CA-074: Dados dos `PUT` simultáneos con `baseRev` 0 sobre un perfil sin estado, cuando se ejecutan, entonces exactamente uno responde 200 y el otro 409, sin pérdida de la primera escritura.
+- CA-082: Dada una base de datos inaccesible, cuando se llama a una ruta de datos o de sesión, entonces responde 503 sin escrituras parciales.
+- CA-086: Dada una consulta `GET /api/data/rev`, cuando se atiende, entonces solo lee `rev` y `wid` (nunca el texto del estado) y `wid` es siempre igual al `_wid` almacenado (nulo si el documento no tiene `_wid`).
 
 **Prioridad y entrega:** Alta / CU-001 / MVP
 
@@ -360,7 +375,7 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 
 **Entradas y validaciones:** `POST /api/account/delete` con `{name, provider:true}`. El nombre debe ser igual al del perfil tras recortar espacios.
 
-**Reglas y permisos:** Orden de comprobaciones: sesión, nombre, reautenticación. Reautenticación válida si hubo inicio de sesión con el proveedor en los últimos 5 minutos (`/api/oidc/start?mode=reauth`, `prompt=login`, mismo sujeto, vuelve a `#/settings/account`).
+**Reglas y permisos:** Orden de comprobaciones: sesión, nombre, reautenticación. Reautenticación válida si hubo inicio de sesión con el proveedor en los últimos 5 minutos (`/api/oidc/start?mode=reauth`, `prompt=select_account` con PKCE nuevo, mismo sujeto, vuelve a `#/settings/account`). Google no ofrece una exigencia de contraseña nueva equivalente; esta comprobación es más débil que la de upstream (`max_age` y `auth_time`): demuestra que el navegador aún completa un inicio de sesión de Google como el mismo sujeto, no una nueva escritura de la contraseña.
 
 **Salidas y errores:** 401 `not signed in`; 400 `{code:'confirm-name'}`; 403 `{code:'reauth-required'}` (el SPA inicia `mode=reauth`); 200 `{ok:true}` con borrado de cookie. Tras éxito se borran perfil, estado, sesiones y el usuario de Supabase Auth.
 
@@ -371,6 +386,9 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 - CA-045: Dado `mode=reauth` con una cuenta de Google de otro sujeto, cuando vuelve al callback, entonces recibe `oidc-error=wrong-account#/settings/account` y no se actualiza la marca de reautenticación.
 - CA-046: Dado `mode=reauth` sin sesión, cuando se llama a `/api/oidc/start`, entonces redirige con `oidc-error=link-expired`.
 - CA-047: Dado `mode=reauth` correcto, cuando se completa, entonces redirige a `/?oidc=confirmed#/settings/account` con una cookie de sesión que lleva la marca de reautenticación nueva.
+- CA-076: Dado un perfil cuyo usuario de Supabase Auth ya no existe (404), cuando se elimina la cuenta, entonces responde 200 y se borran las filas; cualquier otro error del administrador responde 503 sin modificar nada.
+- CA-077: Dado `mode=reauth`, cuando vuelve al callback, entonces exige que la sesión siga vigente para el perfil del flujo y que el correo siga en la lista; tras cerrar todas las sesiones o quitar el correo se rechaza sin emitir sesión.
+- CA-087: Dada una reautenticación, cuando vuelve al callback, entonces se admite la identidad reciente de Google (correo verificado en la lista) o no se emite sesión (`oidc-error=group#/settings/account`); la sesión nueva guarda como correo admitido el correo verificado reciente.
 
 **Prioridad y entrega:** Media / CU-001 (extensión) / tras el MVP
 
@@ -420,12 +438,12 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 
 **Reglas y permisos:** Parches numerados (ADR 0002). Idioma por defecto español; los demás idiomas incluidos se conservan. Paleta de openGym conservada.
 
-**Salidas y errores:** Pantalla de inicio con el botón "Continuar con Google", sin botón de passkey ni de invitado.
+**Salidas y errores:** Pantalla de inicio con el botón "Iniciar sesión con Google" (texto de openGym en español, sin sustituir cadenas), sin botón de passkey ni de invitado.
 
 **Criterios de aceptación:**
-- CA-052: Dada la URL raíz, cuando se carga sin sesión, entonces se ve solo el botón de Google (sin passkey, contraseña, invitado ni "Admin? Use your passkey") y el texto en español.
+- CA-052: Dada la URL raíz, cuando se carga sin sesión, entonces se ve solo el botón "Iniciar sesión con Google" (sin passkey, contraseña, invitado ni "Admin? Use your passkey") y el texto en español.
 - CA-053: Dada una ruta que no es un archivo (por ejemplo `/foo/bar`), cuando se pide, entonces responde 302 a `/`.
-- CA-054: Dado el SPA cargado, cuando se inspecciona, entonces `<title>`, `apple-mobile-web-app-title`, `manifest.json` (name, short_name, iconos) y los nombres de caché del service worker dicen mikogym, con icono y `theme-color` `#0c0e12`.
+- CA-054: Dado el SPA cargado, cuando se inspecciona, entonces `<title>`, `apple-mobile-web-app-title` y `manifest.json` (name, short_name, iconos) dicen mikogym, con icono y `theme-color` `#0c0e12`.
 - CA-055: Dado un dispositivo sin preferencia de idioma, cuando se carga la app, entonces el idioma es español (`default_lang: es`) y los demás idiomas siguen disponibles.
 - CA-056: Dado Ajustes, cuando se muestra el pie, entonces incluye el enlace al repositorio mikogym (código fuente, PD-05), la atribución a Gym visual y el enlace a `NOTICE.md`.
 - CA-057: Dado el conjunto de pruebas del frontend de upstream (898 archivos), cuando se ejecuta en CI, entonces pasa.
@@ -449,15 +467,17 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 
 **Entradas y validaciones:** Nombres `^\d{4,5}\.(webp|mp4)$`; 6.554 imágenes `.webp` en `still/` y 6.554 clips `.mp4` en `clip/` (13.108 archivos, 215 MB), máximo 180 px.
 
-**Reglas y permisos:** Se suben sin modificar; no se usan fuera de la app ni con IA; el aviso de Gym visual permanece (RNF-010). Bucket privado servido por la app con URL firmada (PD-03 resuelto).
+**Reglas y permisos:** Se suben sin modificar; no se usan fuera de la app ni con IA; el aviso de Gym visual permanece (RNF-010). Bucket privado servido por la app como proxy del mismo origen con comprobación de sesión y soporte de `Range` (PD-03 enmendado).
 
-**Salidas y errores:** 200 con el tipo correcto (`image/webp`, `video/mp4`); 404 si el archivo no existe o el nombre no coincide.
+**Salidas y errores:** 200 con el tipo correcto (`image/webp`, `video/mp4`); 206 ante `Range`; 401 sin sesión; 404 si el archivo no existe o el nombre no coincide.
 
 **Criterios de aceptación:**
 - CA-059: Dado un nombre de imagen existente, cuando se pide `/exercise-media/still/<nombre>.webp`, entonces responde 200 `image/webp` con los mismos bytes que el original.
 - CA-060: Dado un nombre de clip existente, cuando se pide `/exercise-media/clip/<nombre>.mp4`, entonces responde 200 `video/mp4` con los mismos bytes que el original.
 - CA-061: Dado un nombre inexistente o fuera del patrón, cuando se pide, entonces responde 404.
 - CA-062: Dado el bucket tras la carga, cuando se cuenta, entonces contiene 6.554 imágenes y 6.554 clips y la suma de verificación de cada archivo coincide con la del original.
+- CA-070: Dada una petición a `/exercise-media/*` sin sesión válida, cuando se atiende, entonces responde 401 `{error:'not signed in'}` y no se entrega ningún byte del medio.
+- CA-075: Dada una petición con cabecera `Range` a un clip, cuando se atiende, entonces responde 206 con `Content-Range` y los bytes exactos del tramo (416 si el rango no es satisfacible).
 
 **Prioridad y entrega:** Media / tras el MVP
 
@@ -505,25 +525,33 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 | **ID y categoría** | **Condición y meta** | **Verificación** |
 |----|----|----|
 | RNF-001 Coste | Opera en Vercel Hobby y Supabase gratuito, mismo región, sin ninguna dependencia de pago; 0 USD al mes. | Revisión en cada entrega |
-| RNF-002 Capacidad | Hasta 4 perfiles. El documento de estado de un perfil cabe en el límite de cuerpo vigente (PD-01). | Prueba con un estado de 4 MB y verificación del límite de Vercel |
+| RNF-002 Capacidad | Hasta 4 perfiles. El documento de estado de un perfil cabe en el tope de cuerpo de 4,000,000 bytes (PD-01 resuelto). | Prueba de ida y vuelta `PUT`/`GET` con un estado de 3,900,000 bytes y prueba de 413 con la fila idéntica si el almacenado supera el tope (CA-072) |
 | RNF-003 Localización | Español por defecto (`default_lang: es`); los demás idiomas de openGym siguen disponibles; código, comentarios y documentos técnicos en inglés. | CA-055; revisión |
 | RNF-004 Compatibilidad | Funciona en Safari de iPhone (WebKit, preajuste iPhone 15) y como PWA instalada; navegadores de escritorio usables. | Pruebas e2e Playwright WebKit iPhone |
 | RNF-005 Seguridad (base de datos) | Todas las tablas con RLS activado y sin políticas (denegar todo); solo el servidor accede, por `DATABASE_URL`. | Prueba de integración sobre todas las tablas con roles `anon` y `authenticated` |
 | RNF-006 Seguridad (sesiones y secretos) | Solo se guarda el hash SHA-256 del token de sesión; sin secreto de firma; los secretos son variables de entorno del servidor, nunca `NEXT_PUBLIC_*`; `.env.example` solo con nombres. | Prueba de integración; escaneo del paquete |
 | RNF-007 Mutaciones que fallan en cerrado | Toda mutación comprueba precondiciones consultables en la puerta, mantiene la reclamación atómica dentro de la transacción, no modifica nada al fallar y responde 409 ante un conflicto tardío con el error accionable. | Una prueba de contrato por ruta que modifica: fila idéntica tras el fallo |
-| RNF-008 Límite de cuerpo | El cuerpo máximo de `PUT /api/data` es 5 MB, como upstream (413 por encima). El límite real de Vercel está sin verificar (PD-01). | Prueba de 413 y comprobación contra la documentación de Vercel |
+| RNF-008 Límite de cuerpo | El cuerpo máximo de `PUT /api/data` es 4,000,000 bytes (413 `body too large` por encima), por debajo del límite de cuerpo de las funciones de Vercel (PD-01 resuelto). | Prueba de 413 y comprobación contra la documentación de Vercel |
 | RNF-009 Disciplina de pruebas | TDD estricto; los nombres de prueba llevan el id CA (`SCF-xxx` en el andamiaje); orden de CI: tipos, lint, unitarias, integración (contra Supabase local, nunca omitidas), e2e. Ninguna prueba fallida se borra ni se debilita. | CI; ADR 0007 |
 | RNF-010 Cumplimiento de licencias | AGPL-3.0 con avisos de upstream; repositorio público; enlace al código fuente en la app; medios de Gym visual sin modificar, con su aviso y solo para uso no comercial dentro de la app. | CA-056, CA-058; revisión |
 | RNF-011 Paridad con upstream | Las pruebas del frontend de upstream (Vitest 4 + happy-dom, 898 archivos) pasan; los parches están numerados y justificados en `vendor/PATCHES.md`. | CI (CA-057) |
+| RNF-012 Continuidad | Un uso mínimo diario evita la pausa del proyecto gratuito de Supabase (CA-085); una copia de seguridad semanal cifrada con `age` se restaura con éxito (CA-084); una copia ausente o con más de 10 días hace fallar el uso mínimo diario (CA-091). | Simulacro de restauración, pruebas unitarias del uso mínimo diario |
+
+**Criterios de aceptación de RNF-012:**
+- CA-084: Dada una copia de seguridad cifrada, cuando se ejecuta el simulacro de restauración (volcado solo de datos, descifrado, `supabase db reset`, truncado y restauración en una sola transacción), entonces los recuentos de filas coinciden en cada tabla pública y la copia no se lee sin la clave privada.
+- CA-085: Dada una petición a `/api/internal/keepalive` sin el secreto de cron, cuando se atiende, entonces se rechaza y no se modifica nada.
+- CA-091: Dado `last_backup_at` nulo o con más de 10 días, cuando se llama al uso mínimo diario con el secreto, entonces actualiza `touched_at` y responde 503 `{error:'backup stale'}`.
 
 **Datos comunes por RNF:** Fuente: aprobación del responsable (REF-001) / Prioridad: alta salvo RNF-001 y RNF-002 (media) / Responsable: Martin Perez / Estado actual: no implementado / Entrega: por módulo / Evidencia: ninguna todavía / Aprobador: Martin Perez (pendiente).
 
 ## 6 2 Datos e integraciones
 
 **Datos principales** (Postgres, solo servidor, RLS sin políticas):
-- `profiles`: id (16 caracteres base64url), nombre, sujeto de Google (único), creado.
-- `profile_state`: id de perfil (clave primaria), `state` jsonb, `rev`. Dentro de `state` viven las claves de contabilidad de upstream (`_rev`, `_wid`, `_wids`, `_unstamped`, `_prior`).
-- `app_sessions`: hash del token, id de perfil, marca de inicio de sesión del proveedor (`provider_auth_at`), creada, caduca, revocada.
+- `profiles`: id (16 caracteres base64url), nombre, `name_key` (nombre sin mayúsculas ni acentos, único: reclamación atómica de CA-024), sujeto de Google (único), `auth_user_id` (usuario de Supabase Auth, nulo hasta el primer inicio), creado.
+- `profile_state`: id de perfil (clave primaria), `state` como texto (el JSON exacto escrito, como upstream: conserva el orden de claves y admite `\u0000`), `rev` (entero) y `wid` (texto, nulo si no hay `_wid`), ambos escritos en la misma sentencia `UPDATE` que `state` a partir de `_rev` y `_wid` confirmados. Dentro de `state` viven las claves de contabilidad de upstream (`_rev`, `_wid`, `_wids`, `_unstamped`, `_prior`).
+- `app_sessions`: hash del token (32 bytes), id de perfil, `admitted_email` (correo verificado con el que se admitió; se vuelve a comprobar contra `ALLOWED_EMAILS` en cada petición), marca de inicio de sesión del proveedor (`provider_auth_at`), creada, caduca, revocada.
+- `oidc_flows`: hash de `state`, hash del enlace con la cookie de flujo, hash de la dirección de cliente, modo (`web` o `reauth`), perfil (reautenticación), creado, caduca, usado. Un flujo se reclama una sola vez.
+- `keepalive`: una fila (`id = 1`) con `touched_at` y `last_backup_at`; destino del uso mínimo diario y de la comprobación de antigüedad de la copia (RNF-012).
 
 **Integración INT-001:** Supabase Postgres (local con Supabase CLI para desarrollo y pruebas; alojado en producción). Acceso solo desde servidor con `postgres` (postgres.js) y el pooler de transacciones (`prepare:false` en Vercel). Aceptación: los CA de base de datos se ejecutan contra Postgres local real.
 
@@ -539,7 +567,7 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 
 **Comportamiento ante fallos:** Proveedor de Google inaccesible: `oidc-error=provider`. Base de datos inaccesible: 503 en las rutas de datos y de sesión; sin escrituras parciales. Estado ilegible: 503 `state unreadable`.
 
-**Conservación y migración:** Proyecto nuevo, sin datos previos. La importación de copias de seguridad la hace la propia app de openGym. Respaldo: copias de Supabase del plan gratuito; por confirmar si basta (no verificado).
+**Conservación y migración:** Proyecto nuevo, sin datos previos. La importación de copias de seguridad la hace la propia app de openGym. Respaldo: el plan gratuito de Supabase no incluye copias automáticas ni evita la pausa por inactividad; por eso hay un uso mínimo diario (`keepalive`) y una copia semanal de datos cifrada con `age` (RNF-012, CA-084, CA-085, CA-091).
 
 ## 6 3 Referencias técnicas
 
@@ -549,7 +577,7 @@ ADR en `docs/adr/`: 0001 monorepo pnpm con apps/web, packages/domain y SPA inclu
 
 ## 7 1 Inventario a la fecha de corte
 
-No existe código: solo `brand/` y estos documentos de definición. Ningún requisito está implementado ni verificado.
+Existe el andamiaje de la fase P0 (monorepo, SPA de upstream incorporado con commit fijo, esqueleto de `apps/web`, migración inicial, CI) y `brand/`. Ningún requisito funcional está implementado ni verificado.
 
 | **Módulo o función** | **Estado observado** | **Evidencia y diferencia** |
 |----|----|----|
@@ -560,21 +588,22 @@ No existe código: solo `brand/` y estos documentos de definición. Ningún requ
 
 | **Requisito** | **Objetivo y caso** | **Tarea y entrega** | **Prueba y resultado** |
 |----|----|----|----|
-| RF-001 | OBJ-003 / CU-001 | pendiente | CA-001..CA-009 / pendiente |
-| RF-002 | OBJ-003 / CU-001 | pendiente | CA-010..CA-016 / pendiente |
-| RF-003 | OBJ-001, OBJ-004 / CU-001 | pendiente | CA-017..CA-020 / pendiente |
+| RF-001 | OBJ-003 / CU-001 | pendiente | CA-001..CA-009, CA-073, CA-078..CA-080, CA-088, CA-089 / pendiente |
+| RF-002 | OBJ-003 / CU-001 | pendiente | CA-010..CA-016, CA-071, CA-090 / pendiente |
+| RF-003 | OBJ-001, OBJ-004 / CU-001 | pendiente | CA-017..CA-020, CA-081, CA-083 / pendiente |
 | RF-004 | OBJ-003 / CU-001 | pendiente | CA-021..CA-026 / pendiente |
-| RF-005 | OBJ-003 / CU-001 | pendiente | CA-027..CA-041 / pendiente |
-| RF-006 | OBJ-003, OBJ-005 / CU-001 | pendiente | CA-042..CA-047 / pendiente |
+| RF-005 | OBJ-003 / CU-001 | pendiente | CA-027..CA-041, CA-072, CA-074, CA-082, CA-086 / pendiente |
+| RF-006 | OBJ-003, OBJ-005 / CU-001 | pendiente | CA-042..CA-047, CA-076, CA-077, CA-087 / pendiente |
 | RF-007 | OBJ-004 / CU-001 | pendiente | CA-048..CA-051 / pendiente |
 | RF-008 | OBJ-001, OBJ-004, OBJ-005 / CU-001 | pendiente | CA-052..CA-058 / pendiente |
-| RF-009 | OBJ-004, OBJ-005 / CU-001 | pendiente | CA-059..CA-062 / pendiente |
+| RF-009 | OBJ-004, OBJ-005 / CU-001 | pendiente | CA-059..CA-062, CA-070, CA-075 / pendiente |
 | RF-010 | OBJ-003 / CU-001 | pendiente | CA-063..CA-069 / pendiente |
+| RNF-012 | OBJ-002, OBJ-003 / CU-001 | pendiente | CA-084, CA-085, CA-091 / pendiente |
 | RNF-001..RNF-011 | todos | pendiente | según la verificación de cada RNF en 6 1 / pendiente |
 
 ## 7 3 Clasificación de diferencias
 
-Defecto: incumple un requisito acordado. Pendiente: requisito acordado aún no completado. Cambio: se propone modificar lo acordado. Por confirmar: falta evidencia o decisión. En 0.1 todo es Pendiente, salvo PD-01 a PD-05 (Por confirmar) y las correcciones frente al encargo inicial registradas en `docs/research/opengym-api-contract.md` (caso CSRF sin cabeceras, `_rev` +2, `ts`, 13 códigos de error del SPA).
+Defecto: incumple un requisito acordado. Pendiente: requisito acordado aún no completado. Cambio: se propone modificar lo acordado. Por confirmar: falta evidencia o decisión. En 0.2 todo es Pendiente, salvo PD-02, PD-04 y PD-05 (Por confirmar) y las correcciones frente al encargo inicial registradas en `docs/research/opengym-api-contract.md` (caso CSRF sin cabeceras, `_rev` +2, `ts`, 13 códigos de error del SPA).
 
 ## 7 4 Conexión con el tablero de trabajo
 
@@ -586,7 +615,7 @@ Una tarjeta por tarea con el id del requisito, criterios de aceptación y depend
 
 | **Cambio** | **Fecha y aprobación** | **Impacto** |
 |----|----|----|
-| (ninguno; línea base pendiente de aprobación de la versión 0.1) | | |
+| Versión 0.2: reconciliación con el plan de implementación (ver Control de versiones); CA-070 a CA-091, RNF-012 y modelo de datos 6.2 | 2026-11-26, Martin Perez | Sin cambio de alcance; ajusta CA-008, CA-052, CA-054, RNF-002, RNF-008, PD-01, PD-03 |
 
 ## 8 2 Registro de entrega y aceptación
 

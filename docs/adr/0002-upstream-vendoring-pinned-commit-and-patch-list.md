@@ -12,3 +12,7 @@ openGym is copied into the repository at commit `e4a68a94c42a3c17cbd560d66ce2e46
 ## Consequences
 
 - Patches are the only place where the vendored tree may differ; the immutable-tests rule applies to vendored tests too.
+
+## Amendment 2026-11-26 (SRS 0.2)
+
+- D7: every patch is gated behind `VITE_MIKOGYM=1` so upstream tests run unchanged. D8/D9: the integrity manifest (`vendor/upstream-manifest.json`) and the upstream suite as its own CI job.

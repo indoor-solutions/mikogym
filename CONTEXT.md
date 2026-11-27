@@ -23,7 +23,7 @@ App-owned opaque token (32 random bytes, only its SHA-256 hash stored) carried i
 _Avoid_: Login, JWT, token
 
 **Reauth**:
-A fresh Google sign-in (`prompt=login`) within 5 minutes, required before deleting an account.
+A fresh Google sign-in (`prompt=select_account`, same subject) within 5 minutes, required before deleting an account.
 _Avoid_: Step-up, confirm login
 
 ### Data and sync
