@@ -13,6 +13,16 @@ export function makePostgresFlowStore(
 ): FlowStore {
   const maxUnexpired = options.maxUnexpired ?? MAX_UNEXPIRED_FLOWS;
   return {
+    async claim(stateHash, bindingHash) {
+      // The single-use claim: only an unused, unexpired flow bound to this browser's cookie is consumed.
+      const [row] = await sql<{ mode: "web" | "reauth"; profile_id: string | null }[]>`
+        update public.oidc_flows set used_at = now()
+        where state_hash = ${stateHash} and binding_hash = ${bindingHash}
+          and used_at is null and expires_at > now()
+        returning mode, profile_id
+      `;
+      return row ? { mode: row.mode, profileId: row.profile_id } : null;
+    },
     async start(flow) {
       return sql.begin(async (tx) => {
         // Prune. Used rows younger than the window stay: the throttle still counts them.

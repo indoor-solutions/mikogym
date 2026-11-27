@@ -47,10 +47,40 @@ export type NewFlow = {
   expiresAt: Date;
 };
 
+export type ClaimedFlow = { mode: FlowMode; profileId: string | null };
+
 export interface FlowStore {
+  /**
+   * The atomic claim (CA-006): marks the flow used only while it is unused, unexpired and bound to this browser.
+   * `null` for an unknown, used or expired state, or a binding that does not match.
+   */
+  claim(stateHash: Buffer, bindingHash: Buffer): Promise<ClaimedFlow | null>;
   /**
    * Prunes, throttles per client address, bounds growth by eviction (never by refusing) and inserts the flow, in one
    * transaction. `throttled` means nothing was inserted.
    */
   start(flow: NewFlow): Promise<{ ok: true } | { ok: false; reason: "throttled" }>;
+}
+
+export type SignInInput = {
+  identity: VerifiedIdentity;
+  sessionTokenHash: Buffer;
+  sessionExpiresAt: Date;
+  providerAuthAt: Date;
+  /** The session already in the browser's cookie, revoked in the same transaction. */
+  revokeTokenHash: Buffer | null;
+  newProfileId: () => string;
+  /** Injected tail for the name fallback (the domain has no clock or randomness). */
+  suffix: () => string;
+};
+
+export interface ProfileDirectory {
+  /**
+   * One transaction: assigns the name under a transaction-level advisory lock, upserts the profile by Google subject
+   * (created with the claims-derived name), inserts the session and revokes the previous one. All or nothing.
+   */
+  signIn(input: SignInInput): Promise<{ profileId: string; created: boolean }>;
+  /** Revokes every session of the profile that holds this Google subject; a no-op for an unknown subject. */
+  revokeSessionsOfSubject(subject: string): Promise<void>;
+  hasProfileForAuthUser(authUserId: string): Promise<boolean>;
 }

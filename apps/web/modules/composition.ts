@@ -2,8 +2,10 @@ import "server-only";
 import postgres, { type Sql } from "postgres";
 import { makeFakeIdentityProvider } from "./auth/adapters/fake-identity";
 import { makePostgresFlowStore } from "./auth/adapters/postgres-flow-store";
+import { makePostgresProfileDirectory } from "./auth/adapters/postgres-profile-directory";
 import { selectIdentityProvider } from "./auth/adapters/select-identity-provider";
 import { createSupabaseGoogleIdentity } from "./auth/adapters/supabase-google-identity";
+import { makeOidcCallbackHandler } from "./auth/http/oidc-callback";
 import { makeOidcStartHandler } from "./auth/http/oidc-start";
 import type { IdentityProvider } from "./auth/ports";
 import { makePostgresSessionStore } from "./session/adapters/postgres-session-store";
@@ -56,5 +58,16 @@ export const oidcStart = memo(() => {
     origin,
     onVercel,
     session: currentSession,
+  });
+});
+
+export const oidcCallback = memo(() => {
+  const { origin, allowList } = config.get();
+  return makeOidcCallbackHandler({
+    identity: identityProvider(),
+    flows: makePostgresFlowStore(sql()),
+    profiles: makePostgresProfileDirectory(sql()),
+    origin,
+    allowList,
   });
 });
