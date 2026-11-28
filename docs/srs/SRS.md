@@ -4,11 +4,11 @@
 
 **Responsable del documento:** Martin Perez, redactado con Claude (Sonnet 5.5)
 
-**Versión y fecha:** 0.3 / 2026-11-27
+**Versión y fecha:** 0.4 / 2026-11-27
 
 **Fecha de corte y versión del sistema:** 2026-11-26 / andamiaje de la fase P0 (sin requisitos funcionales implementados); upstream openGym `e4a68a94c42a3c17cbd560d66ce2e46a7048ab99`
 
-**Estado documental:** Versión 0.3 aprobada por el responsable (2026-11-27; la 0.2 se aprobó el 2026-11-26 junto con el plan de implementación, secciones 1 a 17); línea base 1.0 tras la entrega de CU-001
+**Estado documental:** Versión 0.4 aprobada por el responsable (2026-11-27; la 0.2 se aprobó el 2026-11-26 junto con el plan de implementación, secciones 1 a 17); línea base 1.0 tras la entrega de CU-001
 
 > Nota de idioma: este SRS está en español profesional neutro (es de cara a las personas interesadas). ADR, CONTEXT.md y `docs/research/*` están en inglés. Los identificadores (OBJ, NEC, PROC, CU, RF, CA, RNF, INT, PD) siguen la plantilla. El contrato verificado de upstream, con referencias archivo:línea, está en `docs/research/opengym-api-contract.md`.
 
@@ -20,6 +20,7 @@
 | 0.1 / 2026-11-26 | Aprobación del documento y de los ADR 0001-0009; PD-03 resuelto: bucket privado, `/exercise-media/*` valida la sesión y redirige a una URL firmada de corta duración | Martin Perez (aprobado en sesión, 2026-11-26) |
 | 0.2 / 2026-11-26 | Reconciliación con el plan de implementación (decisiones D1 a D15 y rondas de revisión 1 a 3): CA-008 sin `nonce` (Supabase es dueño del intercambio con Google); CA-052 con "Iniciar sesión con Google"; CA-054 sin nombres de caché del service worker; RNF-002 y RNF-008 con tope de 4,000,000 bytes (PD-01 resuelto); PD-03 enmendado a proxy del mismo origen con comprobación de sesión; reautenticación con `prompt=select_account`; modelo de datos 6.2 actualizado (`state` como texto, `rev` y `wid` en columnas, `name_key`, `auth_user_id`, `admitted_email`, `oidc_flows`, `keepalive`); nuevos CA-070 a CA-091 y RNF-012 (continuidad) | Claude (Sonnet 5.5) / aprobado por el responsable (Martin Perez) el 2026-11-26 |
 | 0.3 / 2026-11-27 | CA-090 enmendado tras la revisión de implementación de P1 (JA-003/JB-003): un rechazo `group` revoca todas las sesiones de la identidad de Google, no solo las del correo rechazado | Claude (Opus 5.5) / aprobado por el responsable (Martin Perez) el 2026-11-27 |
+| 0.4 / 2026-11-27 | CA-076 enmendado tras la revisión de implementación de P2 (F3): solo un 404 con código `user_not_found` cuenta como usuario ya inexistente; cualquier otro 404 o un tiempo de espera agotado responde 503 sin modificar nada | Claude (Opus 5.5) / aprobado por el responsable (Martin Perez) el 2026-11-27 |
 
 # 1 Introducción
 
@@ -387,7 +388,7 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 - CA-045: Dado `mode=reauth` con una cuenta de Google de otro sujeto, cuando vuelve al callback, entonces recibe `oidc-error=wrong-account#/settings/account` y no se actualiza la marca de reautenticación.
 - CA-046: Dado `mode=reauth` sin sesión, cuando se llama a `/api/oidc/start`, entonces redirige con `oidc-error=link-expired`.
 - CA-047: Dado `mode=reauth` correcto, cuando se completa, entonces redirige a `/?oidc=confirmed#/settings/account` con una cookie de sesión que lleva la marca de reautenticación nueva.
-- CA-076: Dado un perfil cuyo usuario de Supabase Auth ya no existe (404), cuando se elimina la cuenta, entonces responde 200 y se borran las filas; cualquier otro error del administrador responde 503 sin modificar nada.
+- CA-076: Dado un perfil cuyo usuario de Supabase Auth ya no existe (el administrador responde 404 con el código `user_not_found`), cuando se elimina la cuenta, entonces responde 200 y se borran las filas; cualquier otro error del administrador, incluido un 404 sin ese código o un tiempo de espera agotado, responde 503 sin modificar nada.
 - CA-077: Dado `mode=reauth`, cuando vuelve al callback, entonces exige que la sesión siga vigente para el perfil del flujo y que el correo siga en la lista; tras cerrar todas las sesiones o quitar el correo se rechaza sin emitir sesión.
 - CA-087: Dada una reautenticación, cuando vuelve al callback, entonces se admite la identidad reciente de Google (correo verificado en la lista) o no se emite sesión (`oidc-error=group#/settings/account`); la sesión nueva guarda como correo admitido el correo verificado reciente.
 
@@ -618,6 +619,7 @@ Una tarjeta por tarea con el id del requisito, criterios de aceptación y depend
 |----|----|----|
 | Versión 0.2: reconciliación con el plan de implementación (ver Control de versiones); CA-070 a CA-091, RNF-012 y modelo de datos 6.2 | 2026-11-26, Martin Perez | Sin cambio de alcance; ajusta CA-008, CA-052, CA-054, RNF-002, RNF-008, PD-01, PD-03 |
 | Versión 0.3: CA-090 enmendado tras la revisión de implementación de P1 (JA-003/JB-003) | 2026-11-27, Martin Perez | Sin cambio de alcance; un rechazo `group` revoca todas las sesiones de la identidad de Google |
+| Versión 0.4: CA-076 enmendado tras la revisión de implementación de P2 (F3) | 2026-11-27, Martin Perez | Sin cambio de alcance; solo un 404 `user_not_found` del administrador cuenta como usuario ya inexistente |
 
 ## 8 2 Registro de entrega y aceptación
 
