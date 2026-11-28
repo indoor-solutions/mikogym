@@ -5,7 +5,7 @@ import type { Sql } from "postgres";
  * second operation is blocked by the first one (not by the holder): the chain is followed transitively. Lock waiters
  * of unrelated holders in the same database never count.
  */
-async function lockWaiters(sql: Sql, holderPid: number): Promise<number> {
+export async function lockWaiters(sql: Sql, holderPid: number): Promise<number> {
   const [row] = await sql<{ n: number }[]>`
     with recursive chain(pid) as (
       select pid from pg_stat_activity

@@ -55,9 +55,14 @@ export function makePostgresSessionStore(sql: Sql): SessionStore {
     },
 
     async revokeAllForProfile(profileId) {
-      await guardStore(
-        () =>
-          sql`update public.app_sessions set revoked_at = now() where profile_id = ${profileId} and revoked_at is null`,
+      // Lock order is profile row, then sessions (same as reauth). The shared lock queues this behind a reauth that
+      // holds the row `for update`, so the UPDATE below takes its snapshot after that reauth committed and also
+      // revokes the session it minted (CA-077).
+      await guardStore(() =>
+        sql.begin(async (tx) => {
+          await tx`select 1 from public.profiles where id = ${profileId} for share`;
+          await tx`update public.app_sessions set revoked_at = now() where profile_id = ${profileId} and revoked_at is null`;
+        }),
       );
     },
   };

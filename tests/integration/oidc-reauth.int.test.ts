@@ -10,6 +10,7 @@ import type { VerifiedIdentity } from "@/modules/auth/ports";
 import { makePostgresSessionStore } from "@/modules/session/adapters/postgres-session-store";
 import { resolveSession } from "@/modules/session/application/resolve";
 import { generateToken, hashToken } from "@/modules/session/session-token";
+import { lockWaiters } from "./support/concurrency";
 import { connect, truncateAll } from "./support/db";
 import { newProfileId } from "./support/fixtures";
 
@@ -382,6 +383,86 @@ describe("RF-006 reauth (fail closed)", () => {
       before.map((row) => ({ ...row, revoked_at: expect.any(Date) })),
     );
     expect(await count("app_sessions")).toBe(1);
+  });
+
+  /**
+   * Deterministic two-connection race. A second transaction (the holder) runs `holderWork` and stays open;
+   * `operation` is started on the shared pool and observed either blocked behind the holder or already settled
+   * (no lock to wait on); only then is the holder committed.
+   */
+  async function raceAgainstOpenTx(
+    holderWork: (tx: typeof sql) => Promise<void>,
+    operation: () => Promise<unknown>,
+  ) {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let ready!: () => void;
+    const readyPromise = new Promise<void>((resolve) => (ready = resolve));
+    let holderPid = 0;
+    const holder = sql.begin(async (tx) => {
+      const [row] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
+      holderPid = row!.pid;
+      await holderWork(tx as unknown as typeof sql);
+      ready();
+      await gate;
+    });
+    await readyPromise;
+    let settled = false;
+    const started = operation().then(() => (settled = true));
+    const deadline = Date.now() + 15_000;
+    while (!settled && (await lockWaiters(sql, holderPid)) < 1) {
+      if (Date.now() > deadline) throw new Error("operation neither blocked nor settled");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    release();
+    await holder;
+    await started;
+  }
+
+  it("CA-077 logout-all racing a reauth that holds the profile lock queues behind it and leaves no live session", async () => {
+    const m = await member();
+    const minted = hashToken(generateToken());
+    await raceAgainstOpenTx(
+      async (tx) => {
+        // What reauth does under its profile lock: claim the row, then mint the new session (uncommitted).
+        await tx`select id from public.profiles where id = ${m.profileId} for update`;
+        await tx`
+          insert into public.app_sessions (token_hash, profile_id, admitted_email, provider_auth_at, expires_at)
+          values (${minted}, ${m.profileId}, 'ana@x.test', now(), now() + interval '1 hour')
+        `;
+      },
+      () => sessions.revokeAllForProfile(m.profileId),
+    );
+    const live = await sql`
+      select 1 from public.app_sessions
+      where profile_id = ${m.profileId} and revoked_at is null and expires_at > now()
+    `;
+    expect(live).toHaveLength(0);
+    expect(await sessions.resolve(minted, FULL)).toBeNull();
+  });
+
+  it("CA-077 a single-session revoke racing a reauth of that held session makes the reauth refuse and mint nothing", async () => {
+    const m = await member();
+    const before = await count("app_sessions");
+    let result: boolean | undefined;
+    await raceAgainstOpenTx(
+      async (tx) => {
+        // The held session is being revoked (uncommitted) when the reauth claim starts.
+        await tx`update public.app_sessions set revoked_at = now() where token_hash = ${hashToken(m.token)}`;
+      },
+      async () => {
+        result = await directory.reauth({
+          profileId: m.profileId,
+          identity: m.who,
+          sessionTokenHash: hashToken(generateToken()),
+          sessionExpiresAt: new Date(Date.now() + 60_000),
+          providerAuthAt: new Date(),
+          revokeTokenHash: hashToken(m.token),
+        });
+      },
+    );
+    expect(result).toBe(false);
+    expect(await count("app_sessions")).toBe(before);
   });
 
   it("CA-077 the atomic reauth claim refuses a revoked, expired, absent or foreign held session and creates nothing", async () => {
