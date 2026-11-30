@@ -18,3 +18,19 @@ describe('SCF-050 mikogymBrand vite plugin gate', () => {
     expect(vite).toMatch(/stampSw\(readFileSync\(sw, 'utf8'\), \{ stamp, lazy \}\)/)
   })
 })
+
+describe('RF-008 P3 mikogymBrand hooks', () => {
+  const html = `<html><head><title>openGym</title><meta name="theme-color" content="#0c0e12"><meta name="apple-mobile-web-app-title" content="openGym"><meta name="description" content="Personal gym & body weight tracker"></head><body><div id="boot"><svg viewBox="80 140 352 250"><rect/></svg></div><script>fail('openGym could not start on this browser.');fail('openGym is taking too long to start.')</script></body></html>`
+
+  it('CA-054 rebrands title, apple title, description and the boot-error strings, keeps theme-color #0c0e12', async () => {
+    const { mikogymBrand } = await import('../../scripts/mikogym-brand.mjs')
+    const [plugin] = mikogymBrand({ VITE_MIKOGYM: '1' })
+    const out = plugin.transformIndexHtml(html)
+    expect(out).toContain('<title>mikogym</title>')
+    expect(out).toContain('<meta name="apple-mobile-web-app-title" content="mikogym">')
+    expect(out).toContain('<meta name="theme-color" content="#0c0e12">')
+    expect(out).not.toMatch(/openGym/)
+    expect(out).toContain('mikogym could not start on this browser.')
+    expect(out).toContain('<img src="icon-180.png"')
+  })
+})

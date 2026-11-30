@@ -1,6 +1,7 @@
 // The openGym logo, as in assets/logo: the mark (five plain rectangles on a 352×174 grid, square
 // corners, brand green) and the lockup (mark, then "open" plus "Gym" in brand green). Brand colours,
 // not the accent: the accent is the user's, the logo is not. Never mirrored in RTL.
+import { isMikogym } from '../mikogym/flag.js'
 
 const RECTS = [[80, 242, 352, 28], [80, 199, 36, 114], [131, 169, 47, 174], [334, 169, 47, 174], [396, 199, 36, 114]]
 
@@ -19,6 +20,13 @@ export function BrandMark({ height = 24, color = '#a3e635', className, style }) 
  * 0.36× above the baseline (opengym-logo-dark.svg). "open" follows the theme (index.css .brand-lockup).
  */
 export default function BrandLogo({ size = 34, as: Tag = 'span', className = '', style }) {
+  // mikogym (P3): the family's icon (brand/, copied to icon-180.png at build) and the name in the same lockup.
+  if (isMikogym()) return (
+    <Tag className={('brand-lockup ' + className).trim()} dir="ltr" style={{ fontSize: size, ...style }}>
+      <img src="icon-180.png" alt="" style={{ height: '1.4em', width: '1.4em', verticalAlign: '-.35em', marginInlineEnd: '.2em', borderRadius: '.3em' }} />
+      <span className="brand-lockup-gym">mikogym</span>
+    </Tag>
+  )
   return (
     <Tag className={('brand-lockup ' + className).trim()} dir="ltr" style={{ fontSize: size, ...style }}>
       <svg className="brand-lockup-mark" viewBox="80 169 352 174" aria-hidden="true" focusable="false">

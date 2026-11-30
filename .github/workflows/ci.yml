@@ -25,6 +25,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
+      # tests/scripts/spa-brand.test.ts reads the real mikogym SPA build (.spa-dist)
+      - run: npm ci --prefix vendor/opengym/frontend
+      - run: pnpm build:spa
       - run: pnpm test:unit
       - uses: actions/upload-artifact@v7
         if: always()
