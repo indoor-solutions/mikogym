@@ -22,6 +22,9 @@ Every patch is gated behind the build flag `VITE_MIKOGYM=1`, so the upstream tes
 | P4 | `frontend/src/views/Settings.jsx` | Footer source link (RF-008, CA-056, RNF-010, PD-05): in the mikogym build the "Source code" href and the NOTICE.md link (`<src>/blob/main/NOTICE.md`) use `VITE_SOURCE_URL` (set by `scripts/build-spa.mjs`, default `https://github.com/indoor-solutions/mikogym`, owner to confirm PD-05); unset, no link rather than upstream's. The Gym visual attribution text and link are unchanged word for word. | `e4a68a94`, `Settings.jsx:184` (`src`), `:1351` (Source code), `:1355` (NOTICE.md) |
 | P7 | `frontend/src/views/settings-pages.js` | `pageVisible('zepp')` is false in the mikogym build: watch apps are out of v1 (SRS RF-007) and the server has no `/api/watch/*` (404). Gated by `isMikogym()`; `ZeppSettings.test.jsx` and `settings-pages.test.jsx` untouched and green (flag unset). | `e4a68a94`, `settings-pages.js:108` (`zepp`) |
 | P7 | `frontend/src/views/Modules.jsx` | Settings → Modules does not probe `/api/watch/links` (`relayLinks()`) in the mikogym build, same reason as the Zepp page. Gated by `isMikogym()`; imports it at `:14`. | `e4a68a94`, `Modules.jsx:40` |
+| P8 | `frontend/src/App.jsx` | The boot `syncPushSubscription()` re-sync is skipped in the mikogym build: no `/api/push/*` on the server (push is out of v1). Gated by `isMikogym()` (import at `:36`). | `e4a68a94`, `App.jsx:274` |
+| P8 | `frontend/src/store/useUI.js` | `pushRestTimer` and `cancelPushRestTimer` send nothing in the mikogym build (`/api/push/rest-timer`, `/api/push/rest-timer/cancel` do not exist). Gated by `isMikogym()` (import at `:17`). The on-screen rest timer is unchanged. | `e4a68a94`, `useUI.js:48`, `:52` |
+| P8 | `frontend/src/views/Workout.jsx` | The live-presence heartbeat effect (and with it the "left" signals) does not start in the mikogym build: no `/api/activity` on the server. Gated by `isMikogym()` (import at `:97`). | `e4a68a94`, `Workout.jsx:2660` (effect guard) |
 
 ## Added files
 
@@ -36,4 +39,5 @@ Every patch is gated behind the build flag `VITE_MIKOGYM=1`, so the upstream tes
 | `frontend/src/mikogym/settings-rows.test.jsx` | Tests CA-050 and RF-008 P5: hidden Settings rows and no push switch (P2, P5, P6). |
 | `frontend/src/mikogym/brand-logo.test.jsx` | Tests CA-054: `BrandLogo` in both builds (P3). |
 | `frontend/src/mikogym/footer.test.jsx` | Tests CA-056: the About footer in both builds (P4). |
+| `frontend/src/mikogym/absent-endpoints.test.jsx` | Tests CA-050: no `/api/push/*` (boot sync, rest timer) and no `/api/activity` calls in the mikogym build, upstream unchanged flag unset (P8). |
 | `frontend/src/mikogym/zepp.test.jsx` | Tests CA-050: no Zepp page and no `/api/watch/links` probe in the mikogym build, upstream unchanged flag unset (P7). |

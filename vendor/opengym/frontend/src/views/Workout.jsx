@@ -94,6 +94,7 @@ import { tempoOf, normalizeTempo, guideReps } from '../lib/tempo.js'
 import { usesBands, setBandsOf, toggleSetBand } from '../lib/bands.js'
 import { BandChips } from '../components/Bands.jsx'
 import { isoDir } from '../lib/bidi.js'
+import { isMikogym } from '../mikogym/flag.js'
 
 // How long after a key starts a hold the same key is not yet its "Done" (#133). A USB button
 // that bounces, or a double press, sends two presses a moment apart: the first starts the hold,
@@ -2658,7 +2659,8 @@ function ActiveWorkout() {
   // guests have no server session. Reads fresh state each tick so progress stays current.
   useEffect(() => {
     // The tour's practice workout is nobody's training: the dashboard never hears of it.
-    if (!useStore.getState().user || editing || useStore.getState().tourSandbox) return
+    // mikogym (P8): no /api/activity on the server, so no heartbeat and no "left" signal.
+    if (!useStore.getState().user || editing || useStore.getState().tourSandbox || isMikogym()) return
     let stopped = false
     const ping = active => {
       const A2 = useStore.getState().S.active
