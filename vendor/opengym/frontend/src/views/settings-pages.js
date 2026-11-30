@@ -10,6 +10,7 @@ import { ACCENT_NAMES } from '../lib/format.js'
 import { MODULES } from '../lib/modules.js'
 import { OFFLINE_OFF_MODULES } from '../lib/build-caps.js'
 import { available, shownThemes } from '../lib/seasonal.js'
+import { isMikogym } from '../mikogym/flag.js'
 
 // `mod`: the module (lib/modules.js) a page belongs to; with it off the page and its rows are gone,
 // from the root and from the search alike (pageVisible, searchSettings).
@@ -84,7 +85,8 @@ export const onRoot = (page, ctx) => pageVisible(page, ctx) && !(page === 'zepp'
 export function pageVisible(page, ctx) {
   // A page of a module that is off (ctx.mod answers isOn for this profile; absent: all on).
   if (PAGES[page]?.mod && ctx.mod && !ctx.mod(PAGES[page].mod)) return false
-  if (page === 'reminders') return !!(ctx.user || ctx.mobile)
+  // mikogym (P5): the web reminders page is only the push switch, and push is out of v1.
+  if (page === 'reminders') return !!(ctx.user || ctx.mobile) && !(isMikogym() && !ctx.mobile)
   if (page === 'coach') return !!ctx.mobile && !ctx.offline
   // The phone app's network log: there only (a browser has its own developer tools for that).
   if (page === 'network') return !!ctx.mobile
