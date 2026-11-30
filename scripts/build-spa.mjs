@@ -21,7 +21,8 @@ export function spaBuildEnv(env) {
   return {
     ...env,
     VITE_MIKOGYM: env.VITE_MIKOGYM ?? "1",
-    VITE_SOURCE_URL: env.VITE_SOURCE_URL || DEFAULT_SOURCE_URL,
+    // No trailing slash: the footer appends "/blob/main/NOTICE.md" to it.
+    VITE_SOURCE_URL: (env.VITE_SOURCE_URL ?? "").replace(/\/+$/, "") || DEFAULT_SOURCE_URL,
   };
 }
 

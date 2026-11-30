@@ -47,6 +47,10 @@ export function mikogymBrand(env = process.env) {
     name: 'mikogym-brand',
     apply: 'build',
     configResolved(config) {
+      // AGPL source offer (RNF-010): the footer links the source, so a build without its URL must not ship.
+      if (!String(env.VITE_SOURCE_URL ?? '').trim()) {
+        throw new Error('mikogym build refused: VITE_SOURCE_URL is empty (the footer must offer the AGPL source)')
+      }
       outDir = resolve(config.root, config.build.outDir)
       brandDir = env.MIKOGYM_BRAND_DIR || resolve(config.root, '../../../brand')
     },
