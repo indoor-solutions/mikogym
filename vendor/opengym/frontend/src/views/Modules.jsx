@@ -11,6 +11,7 @@ import { MOBILE } from '../lib/mobile.js'
 import { DEMO } from '../lib/demo.js'
 import { platformNow } from '../lib/platform-now.js'
 import { api } from '../lib/api.js'
+import { isMikogym } from '../mikogym/flag.js'
 import { libraryOn } from '../lib/shared-api.js'
 import { MODULES, GROUPS, PRESETS, isOn, presetOf, presetModules, applyPreset, setModule, turnedOff, moduleBuilt } from '../lib/modules.js'
 import { readWatchStatus, readGarminLink } from '../lib/watch-settings.js'
@@ -37,7 +38,8 @@ function useConnections() {
       if (readWatchStatus() || readGarminLink()) put({ watch: true })
     }
     if (user && !DEMO) {
-      import('../lib/watch-relay.js').then(m => m.relayLinks()).then(links => { if (links.length) put({ watch: true }) }).catch(() => {})
+      // mikogym (P7): no /api/watch/* on the server, so no probe for a paired Zepp watch.
+      if (!isMikogym()) import('../lib/watch-relay.js').then(m => m.relayLinks()).then(links => { if (links.length) put({ watch: true }) }).catch(() => {})
       if ((config?.integrations?.providers || []).includes('webhook')) {
         api('/api/integrations').then(d => {
           const n = (d?.connections || []).filter(c => c.provider === 'webhook' && !c.paused).length
