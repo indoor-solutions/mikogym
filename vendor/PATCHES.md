@@ -19,6 +19,7 @@ Every patch is gated behind the build flag `VITE_MIKOGYM=1`, so the upstream tes
 | P5 | `frontend/src/views/settings-pages.js` | `pageVisible('reminders')` is false on the web build, so the Reminders row, the `/settings/reminders` route (redirects to `/settings`) and its search hits are gone. Imports `isMikogym` at `:12`. | `e4a68a94`, `settings-pages.js:12` (import), `:87` (`reminders`) |
 | P3 | `frontend/src/components/BrandLogo.jsx` | Brand lockup (RF-008, CA-054, D8): in the mikogym build `BrandLogo` renders the family icon (`icon-180.png`) and the name `mikogym` instead of the openGym mark and "openGym" (login head and anywhere else it is used). Gated by `isMikogym()`. | `e4a68a94`, `BrandLogo.jsx:3` (import), `:21` (`BrandLogo`) |
 | P3 | `frontend/index.html` (via the `mikogymBrand` plugin, `scripts/mikogym-brand.mjs`; the source file is not edited) | At build: `<title>`, `apple-mobile-web-app-title`, description, `theme-color #0c0e12`, the two boot-error strings and the boot-screen mark are rewritten; `closeBundle` writes `manifest.json` (name and short_name `mikogym`) and copies `brand/mikogym-icon-180.png` and `-512.png` over `icon-180.png` and `icon-512.png`. Service worker cache names stay `opengym-*` (D8 option a). | `e4a68a94`, `index.html:51-71`, `public/manifest.json`, `public/icon-180.png`, `public/icon-512.png` |
+| P4 | `frontend/src/views/Settings.jsx` | Footer source link (RF-008, CA-056, RNF-010, PD-05): in the mikogym build the "Source code" href and the NOTICE.md link (`<src>/blob/main/NOTICE.md`) use `VITE_SOURCE_URL` (set by `scripts/build-spa.mjs`, default `https://github.com/indoor-solutions/mikogym`, owner to confirm PD-05); unset, no link rather than upstream's. The Gym visual attribution text and link are unchanged word for word. | `e4a68a94`, `Settings.jsx:184` (`src`), `:1351` (Source code), `:1355` (NOTICE.md) |
 
 ## Added files
 
@@ -32,3 +33,4 @@ Every patch is gated behind the build flag `VITE_MIKOGYM=1`, so the upstream tes
 | `frontend/src/mikogym/login.test.jsx` | Tests CA-052: the mikogym sign-in screen (P1). |
 | `frontend/src/mikogym/settings-rows.test.jsx` | Tests CA-050 and RF-008 P5: hidden Settings rows and no push switch (P2, P5, P6). |
 | `frontend/src/mikogym/brand-logo.test.jsx` | Tests CA-054: `BrandLogo` in both builds (P3). |
+| `frontend/src/mikogym/footer.test.jsx` | Tests CA-056: the About footer in both builds (P4). |

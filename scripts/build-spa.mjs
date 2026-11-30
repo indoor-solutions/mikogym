@@ -13,6 +13,18 @@ export function assertMikogymBuild(env) {
   }
 }
 
+// RF-008 P4 / PD-05: the repository the Settings footer offers as the AGPL source. Pending owner confirmation.
+export const DEFAULT_SOURCE_URL = "https://github.com/indoor-solutions/mikogym";
+
+/** The environment of the SPA build: the flag on and the source URL the footer links to. */
+export function spaBuildEnv(env) {
+  return {
+    ...env,
+    VITE_MIKOGYM: env.VITE_MIKOGYM ?? "1",
+    VITE_SOURCE_URL: env.VITE_SOURCE_URL || DEFAULT_SOURCE_URL,
+  };
+}
+
 /** Replaces the contents of publicDir (keeping .gitkeep) with the built SPA. */
 export function copySpa({ distDir, publicDir }) {
   for (const required of ["index.html", "sw.js"]) {
@@ -32,7 +44,7 @@ export function copySpa({ distDir, publicDir }) {
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-  const env = { ...process.env, VITE_MIKOGYM: process.env.VITE_MIKOGYM ?? "1" };
+  const env = spaBuildEnv(process.env);
   assertMikogymBuild(env);
   const distDir = join(root, ".spa-dist");
   // --emptyOutDir: the outDir is outside the Vite root, so stale assets would otherwise survive.

@@ -182,6 +182,8 @@ export default function Settings({ page = null, find = null, via = null, entryKe
   // What the app is showing, which for a profile that never picked a language is worked out on
   // this device rather than stored (#303).
   const lang = effectiveLang(S, config)
+  // The source the footer offers (AGPL): upstream's repository, or in the mikogym build the one VITE_SOURCE_URL names.
+  const src = isMikogym() ? (import.meta.env.VITE_SOURCE_URL || '') : 'https://github.com/DuarteSantos8/openGym'
   // This profile's passkeys and the code for another device (#95). A change to them is read back
   // here and by the password row, whose "Remove" depends on there being a passkey.
   // On a paired phone only the code for another device uses it (#551).
@@ -1349,11 +1351,12 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           which build you are running, or whether an update actually installed. */}
       <div className="dim small sp-version">
         openGym v{__APP_VERSION__} · {t('free & open source (AGPL v3)')}<br />
-        <a href="https://github.com/DuarteSantos8/openGym" target="_blank" rel="noopener"><span>{t('Source code')}</span></a><br />
+        {/* mikogym (P4): AGPL source offer for this fork. VITE_SOURCE_URL comes from the build; unset, no link rather than upstream's. */}
+        {src ? <a href={src} target="_blank" rel="noopener"><span>{t('Source code')}</span></a> : <span>{t('Source code')}</span>}<br />
         {/* Attribution the media licence asks for word for word (agreement §8c), so it is not translated.
             The spans keep each link's words above its neighbours' 44 px tap targets (index.css). */}
         Exercise media © Aliaksandr Makatserchyk, <a href="https://gymvisual.com/" target="_blank" rel="noopener"><span>Gym visual</span></a>, gymvisual.com.
-        Media licensed for use in openGym only; see <a href="https://github.com/DuarteSantos8/openGym/blob/main/NOTICE.md" target="_blank" rel="noopener"><span>NOTICE.md</span></a>
+        Media licensed for use in openGym only; see {src ? <a href={src + '/blob/main/NOTICE.md'} target="_blank" rel="noopener"><span>NOTICE.md</span></a> : <span>NOTICE.md</span>}
       </div>
     </>,
 

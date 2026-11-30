@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { assertMikogymBuild, copySpa } from "../../scripts/build-spa.mjs";
+import { assertMikogymBuild, copySpa, spaBuildEnv } from "../../scripts/build-spa.mjs";
 
 function fixtureDist(files: Record<string, string>) {
   const root = mkdtempSync(join(tmpdir(), "build-spa-"));
@@ -46,5 +46,19 @@ describe("SCF-020 build-spa", () => {
     expect(() => assertMikogymBuild({})).toThrow(/VITE_MIKOGYM/);
     expect(() => assertMikogymBuild({ VITE_MIKOGYM: "0" })).toThrow(/VITE_MIKOGYM/);
     expect(() => assertMikogymBuild({ VITE_MIKOGYM: "1" })).not.toThrow();
+  });
+});
+
+describe("RF-008 P4 build-spa source URL", () => {
+  it("CA-056 spaBuildEnv sets VITE_MIKOGYM=1 and defaults VITE_SOURCE_URL to the mikogym repository, keeping an explicit one", () => {
+    const def = spaBuildEnv({});
+    expect(def.VITE_MIKOGYM).toBe("1");
+    expect(def.VITE_SOURCE_URL).toBe("https://github.com/indoor-solutions/mikogym");
+    expect(spaBuildEnv({ VITE_SOURCE_URL: "https://example.test/x" }).VITE_SOURCE_URL).toBe(
+      "https://example.test/x",
+    );
+    expect(spaBuildEnv({ VITE_SOURCE_URL: "" }).VITE_SOURCE_URL).toBe(
+      "https://github.com/indoor-solutions/mikogym",
+    );
   });
 });

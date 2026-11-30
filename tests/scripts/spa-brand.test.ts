@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -32,5 +32,12 @@ describe("RF-008 P3 brand build", () => {
     const sw = read("sw.js");
     expect(sw).toMatch(/const CACHE = 'opengym-rt-[0-9a-f]{10}'/);
     expect(sw).not.toContain("__BUILD__");
+  });
+
+  it("CA-056 the built bundle carries the mikogym source URL and the NOTICE.md path", () => {
+    const assets = readdirSync(join(dist, "assets")).filter((f) => f.endsWith(".js"));
+    const bundle = assets.map((f) => read(join("assets", f))).join("\n");
+    expect(bundle).toContain("https://github.com/indoor-solutions/mikogym");
+    expect(bundle).toContain("/blob/main/NOTICE.md");
   });
 });
