@@ -13,6 +13,7 @@ import { passwordOn, PasswordRegisterForm, openPasswordSignIn } from '../compone
 import { openDeviceLinkRedeem } from '../components/Passkeys.jsx'
 import { openLostAccess } from '../components/LostAccess.jsx'
 import { oidcOn, oidcOnly, oidcLabel, startWebSignIn, oidcArrival, clearOidcArrival, oidcErrorText } from '../lib/oidc.js'
+import { isMikogym } from '../mikogym/flag.js'
 
 function RegisterSheet({ close }) {
   const { setUser, pushState, pullState, loadConfig } = useStore()
@@ -70,14 +71,16 @@ function RegisterSheet({ close }) {
 export default function Login() {
   const { setUser, adoptProfile, setGuest } = useStore()
   const config = useStore(s => s.config)
-  const canGuest = guestAllowed(config)
+  // mikogym (P1): Google is the only way in, even before /api/config has answered, and there is no guest.
+  const mk = isMikogym()
+  const canGuest = !mk && guestAllowed(config)
   const pwOn = passwordOn(config)
   const register = () => useUI.getState().openSheet(close => <RegisterSheet close={close} />)
   // Sign in with the identity provider (OIDC): first where the server offers it, the only button
   // with OIDC_ONLY, where passkeys are left for admins one tap further down.
-  const sso = oidcOn(config)
-  const ssoOnly = oidcOnly(config)
-  const label = oidcLabel(config)
+  const sso = mk || oidcOn(config)
+  const ssoOnly = mk || oidcOnly(config)
+  const label = mk ? (config?.oidc?.label || 'Google') : oidcLabel(config)
   const [ssoBack] = useState(() => oidcArrival()?.error || null)
   const [leaving, setLeaving] = useState(false)
   const [adminWay, setAdminWay] = useState(false)
@@ -127,7 +130,7 @@ export default function Login() {
       {canGuest && <Button variant="ghost" className="dim" onClick={() => setGuest(true)}>{t('Continue without account')}</Button>}
       <div className="dim small" style={{ marginTop: 26, lineHeight: 1.5 }}>{t('This server signs everyone in with {0}. New here? Signing in makes your profile.', label)}</div>
       {/* The break-glass way: an admin's passkey still works when the provider is down. */}
-      {webauthnOK() && (adminWay
+      {!mk && webauthnOK() && (adminWay
         ? <><div style={{ height: 14 }} /><Button icon="fingerprint" onClick={signIn}>{t('Sign in with passkey')}</Button></>
         : <Button variant="ghost" className="dim" onClick={() => setAdminWay(true)} style={{ marginTop: 10 }}>{t('Admin? Use your passkey')}</Button>)}
     </div>
