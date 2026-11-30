@@ -66,7 +66,6 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm exec playwright install --with-deps webkit
-      - run: npm ci --prefix vendor/opengym/frontend
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v7
         if: failure()
