@@ -422,9 +422,9 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 
 **Prioridad y entrega:** Media / CU-001 / MVP (la parte del stub); parche P2 (ADR 0002)
 
-**Estado de implementación:** Implementado en P2 en el servidor (CA-048, CA-049, CA-051; local, sin desplegar; commit 2c26b52); CA-050 (ocultar filas en el SPA) queda para el parche P2 de T3.3
+**Estado de implementación:** Implementado en P2 en el servidor (CA-048, CA-049, CA-051; local, sin desplegar; commit 2c26b52) y en P3 en el SPA (CA-050: parches P2, P5 y P6 de `vendor/PATCHES.md`; commits b3e559d y 4f9c1d4)
 
-**Estado de verificación y aceptación:** Probado en local (integración, unitarias y e2e sobre el servidor real) para CA-048, CA-049 y CA-051 / CA-050 sin probar (T3.3) / aceptación pendiente del smoke T5.3
+**Estado de verificación y aceptación:** Probado en local (integración, unitarias y e2e sobre el servidor real) para CA-048, CA-049 y CA-051; CA-050 probado con `src/mikogym/settings-rows.test.jsx` (SPA) y `tests/e2e/branding.spec.ts` / aceptación pendiente del smoke T5.3
 
 **Evidencia y tarea:** Ninguna todavía. Contrato: sección 3 y sección 5.
 
@@ -453,9 +453,9 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 
 **Prioridad y entrega:** Alta / CU-001 / MVP
 
-**Estado de implementación:** No iniciado
+**Estado de implementación:** Implementado en P3 (local, sin desplegar; commits b339a7b..4f9c1d4): parches P0..P6 en `vendor/PATCHES.md`, todos tras `VITE_MIKOGYM=1`. La notificación push queda fuera de v1: el interruptor y la página Recordatorios están ocultos (P5). La URL del código fuente (PD-05) usa por defecto `https://github.com/indoor-solutions/mikogym` (`scripts/build-spa.mjs`), pendiente de confirmación del responsable
 
-**Estado de verificación y aceptación:** Sin probar / pendiente
+**Estado de verificación y aceptación:** Probado en local: CA-052, CA-054, CA-055 y CA-056 con pruebas del SPA (`vendor/opengym/frontend/src/mikogym/*.test.*`), `tests/scripts/spa-brand.test.ts` sobre una compilación real y `tests/e2e/branding.spec.ts` en WebKit iPhone; CA-053 y CA-058 con sus pruebas previas; CA-057 con `pnpm test:spa` (904 archivos: 898 de upstream sin cambios más 6 de mikogym) / aceptación pendiente del smoke T5.3 y de PD-05
 
 **Evidencia y tarea:** Ninguna todavía. Contrato: sección 5. Riesgo: PD-05.
 
@@ -584,7 +584,7 @@ Existe el andamiaje de la fase P0 (monorepo, SPA de upstream incorporado con com
 | **Módulo o función** | **Estado observado** | **Evidencia y diferencia** |
 |----|----|----|
 | RF-001..RF-010 | No existe | Proyecto nuevo; falta todo |
-| Marca (`brand/`) | Existe | Icono, marca y mascota aprobados; integración en el SPA pendiente (RF-008) |
+| Marca (`brand/`) | Existe | Icono, marca y mascota aprobados; integrados en el SPA en P3 (RF-008), con `mikogym-icon-180.png` y `-512.png` derivados del icono aprobado |
 
 ## 7 2 Matriz de trazabilidad
 
@@ -596,8 +596,8 @@ Existe el andamiaje de la fase P0 (monorepo, SPA de upstream incorporado con com
 | RF-004 | OBJ-003 / CU-001 | implementado en P1 (local, sin desplegar) | CA-021..CA-026 / commits a5cd45f..b6e2b7f; tests/integration, tests/e2e; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
 | RF-005 | OBJ-003 / CU-001 | implementado en P1 (local, sin desplegar) | CA-027..CA-041, CA-072, CA-074, CA-082, CA-086 / commits a5cd45f..b6e2b7f; tests/integration, tests/e2e; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
 | RF-006 | OBJ-003, OBJ-005 / CU-001 | implementado en P2 (local, sin desplegar) | CA-042..CA-047, CA-076, CA-077, CA-087, CA-090 (reautenticación) / commits eadd1ed..f7b64af y fixes de revisión 0197c61..b272c45; tests/integration, tests/e2e; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
-| RF-007 | OBJ-004 / CU-001 | parcial: servidor implementado en P2 (local, sin desplegar); CA-050 pendiente de T3.3 | CA-048, CA-049, CA-051 / commit 2c26b52; tests/integration, tests/e2e, unitarias; `dod-evidence.sh` en verde; CA-050 sin probar; cumple tras T3.3 y el smoke T5.3 |
-| RF-008 | OBJ-001, OBJ-004, OBJ-005 / CU-001 | pendiente | CA-052..CA-058 / pendiente |
+| RF-007 | OBJ-004 / CU-001 | implementado en P2 (servidor) y P3 (SPA) (local, sin desplegar) | CA-048..CA-051 / commits 2c26b52 y b3e559d; tests/integration, tests/e2e, `src/mikogym/settings-rows.test.jsx`; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
+| RF-008 | OBJ-001, OBJ-004, OBJ-005 / CU-001 | implementado en P3 (local, sin desplegar) | CA-052..CA-058 / commits b339a7b..4f9c1d4; `src/mikogym/*.test.*`, `tests/scripts/spa-brand.test.ts`, `tests/scripts/build-spa.test.ts`, `tests/e2e/branding.spec.ts`, `pnpm test:spa`; `dod-evidence.sh` en verde; cumple tras PD-05 y el smoke T5.3 |
 | RF-009 | OBJ-004, OBJ-005 / CU-001 | pendiente | CA-059..CA-062, CA-070, CA-075 / pendiente |
 | RF-010 | OBJ-003 / CU-001 | implementado en P1 (local, sin desplegar) | CA-063..CA-069 / commits a5cd45f..b6e2b7f; tests/integration, tests/e2e; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
 | RNF-012 | OBJ-002, OBJ-003 / CU-001 | pendiente | CA-084, CA-085, CA-091 / pendiente |
