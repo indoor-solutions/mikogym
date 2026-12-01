@@ -521,7 +521,8 @@ export default function App() {
   useEffect(() => {
     let stop = null, gone = false, stopRelay = null
     if (MOBILE) startWatchSync({ useStore, useUI }).then(fn => { if (gone) fn(); else stop = fn })
-    startWatchRelay({ useStore, useUI }).then(fn => { if (gone) fn(); else stopRelay = fn }).catch(() => {})
+    // mikogym (P9): no /api/watch/* on the server, so the Zepp relay never starts.
+    if (!isMikogym()) startWatchRelay({ useStore, useUI }).then(fn => { if (gone) fn(); else stopRelay = fn }).catch(() => {})
     // A session started on the watch starts here as the phone's Start does, with the watch's id
     // and start time, and no weigh-in question (the lifter is at the watch, not here).
     const unbind = bindWatchAppActions({

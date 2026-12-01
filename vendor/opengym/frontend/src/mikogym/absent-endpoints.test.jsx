@@ -96,4 +96,14 @@ describe('RF-008 App boot and workout heartbeat (CA-050)', () => {
     expect(mocks.syncPush).toHaveBeenCalled()
     expect(hit('/api/activity').length).toBeGreaterThan(0)
   })
+
+  it('CA-050 the mikogym build starts no watch relay at boot: no /api/watch/* call', async () => {
+    await boot(flagged)
+    expect(hit('/api/watch')).toEqual([])
+  })
+
+  it('CA-050 control: flag unset, signed in, boot starts the watch relay and reaches /api/watch/events (upstream unchanged)', async () => {
+    await boot(plain)
+    expect(hit('/api/watch/events').length).toBeGreaterThan(0)
+  })
 })

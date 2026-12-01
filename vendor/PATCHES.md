@@ -25,6 +25,7 @@ Every patch is gated behind the build flag `VITE_MIKOGYM=1`, so the upstream tes
 | P8a | `frontend/src/App.jsx` | The boot `syncPushSubscription()` re-sync is skipped in the mikogym build: no `/api/push/*` on the server (push is out of v1). Gated by `isMikogym()` (import at `:36`). | `e4a68a94`, `App.jsx:274` |
 | P8b | `frontend/src/store/useUI.js` | `pushRestTimer` and `cancelPushRestTimer` send nothing in the mikogym build (`/api/push/rest-timer`, `/api/push/rest-timer/cancel` do not exist). Gated by `isMikogym()` (import at `:17`). The on-screen rest timer is unchanged. | `e4a68a94`, `useUI.js:48`, `:52` |
 | P8c | `frontend/src/views/Workout.jsx` | The live-presence heartbeat effect (and with it the "left" signals) does not start in the mikogym build: no `/api/activity` on the server. Gated by `isMikogym()` (import at `:97`). | `e4a68a94`, `Workout.jsx:2663` (effect guard) |
+| P9 | `frontend/src/App.jsx` | The boot `startWatchRelay()` is skipped in the mikogym build: it polled `GET /api/watch/events` (404, no `/api/watch/*` on the server). Gated by `isMikogym()`. `bindWatchAppActions` and `startWatchSync` make no network calls (local handlers, phone app only) and are left as they are. | `e4a68a94`, `App.jsx:525` |
 
 ## Added files
 
@@ -39,6 +40,6 @@ Every patch is gated behind the build flag `VITE_MIKOGYM=1`, so the upstream tes
 | `frontend/src/mikogym/settings-rows.test.jsx` | Tests CA-050 and RF-008 P5: hidden Settings rows and no push switch (P2, P5, P6). |
 | `frontend/src/mikogym/brand-logo.test.jsx` | Tests CA-054: `BrandLogo` in both builds (P3). |
 | `frontend/src/mikogym/footer.test.jsx` | Tests CA-056: the About footer in both builds (P4). |
-| `frontend/src/mikogym/absent-endpoints.test.jsx` | Tests CA-050: no `/api/push/*` (boot sync, rest timer) and no `/api/activity` calls in the mikogym build, upstream unchanged flag unset (P8a, P8b, P8c). |
+| `frontend/src/mikogym/absent-endpoints.test.jsx` | Tests CA-050: no `/api/push/*` (boot sync, rest timer) and no `/api/activity` calls in the mikogym build, upstream unchanged flag unset (P8a, P8b, P8c); also no `/api/watch/*` relay at boot (P9). |
 | `frontend/src/mikogym/source-offer.test.js` | Tests RNF-010: the brand plugin refuses a build without `VITE_SOURCE_URL` (P3b). |
 | `frontend/src/mikogym/zepp.test.jsx` | Tests CA-050: no Zepp page and no `/api/watch/links` probe in the mikogym build, upstream unchanged flag unset (P7a, P7b). |
