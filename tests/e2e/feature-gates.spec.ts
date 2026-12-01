@@ -84,21 +84,18 @@ test.describe("RF-003 feature gates", () => {
     expect(dropped).toEqual([]);
   });
 
-  test("CA-020 finishing a workout POSTs /api/activity, gets 404 and shows no error", async ({
+  test("CA-020 finishing a workout makes no /api/activity call and shows no error", async ({
     page,
   }) => {
     await signInAs(page, ANA);
     await dismissOnboarding(page);
-    const activity: Array<{ method: string; status: number }> = [];
-    page.on("response", (response) => {
-      if (new URL(response.url()).pathname === "/api/activity") {
-        activity.push({ method: response.request().method(), status: response.status() });
-      }
+    const activity: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname === "/api/activity") activity.push(request.method());
     });
     await logFreeWorkout(page);
     await page.waitForTimeout(500);
-    expect(activity.length).toBeGreaterThan(0);
-    expect(activity.every((call) => call.method === "POST" && call.status === 404)).toBe(true);
+    expect(activity).toEqual([]);
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(page.getByText(/no se pudo|error/i)).toHaveCount(0);
   });
