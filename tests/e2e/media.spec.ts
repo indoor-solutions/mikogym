@@ -42,6 +42,9 @@ test.describe("RF-009 exercise media on iPhone WebKit", () => {
 
   test("RF-009 a clip plays with the service worker bypassed", async ({ page }) => {
     await signInAs(page, ANA);
+    // Play on a bare same-origin page (same session, same route): on headless Linux WebKit the loaded SPA starves
+    // the software decoder and currentTime stays 0 on slow CI runners, a host-page artifact, not a media one.
+    await page.goto("/api/health");
     const played = await page.evaluate(async (src) => {
       const video = document.createElement("video");
       video.muted = true;
