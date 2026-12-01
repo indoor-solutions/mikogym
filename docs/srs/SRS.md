@@ -483,11 +483,11 @@ Marca aprobada: `brand/mikogym-icon.svg`, `brand/mikogym-mark.svg`, `brand/mikog
 
 **Prioridad y entrega:** Media / tras el MVP
 
-**Estado de implementación:** No iniciado
+**Estado de implementación:** Implementado en P4 (local, sin desplegar; commits 561c385 y 7984c1b): `scripts/upload-media.mjs` crea el bucket privado `exercise-media` (solo `image/webp` y `video/mp4`), sube sin modificar (`upsert:false`, concurrencia 8, `cacheControl` 2592000, reanudable por tamaño y sha256) y termina con una verificación (conteos por prefijo y sha256 de cada archivo por descarga); rechaza un destino que no sea loopback salvo `--hosted`. `/exercise-media/{still,clip}/<nombre>` (`apps/web/modules/media`) es un proxy del mismo origen: 404 por nombre o tipo inválido, 401 sin sesión, 200 con `Cache-Control: private, max-age=2592000, immutable`, `Cross-Origin-Resource-Policy: same-origin` y `Accept-Ranges: bytes`, 206 y 416 para un solo `Range` (varios rangos: 200 completo), 503 ante caída de Storage (CA-082)
 
-**Estado de verificación y aceptación:** Sin probar / pendiente
+**Estado de verificación y aceptación:** Probado en local contra Supabase Storage local: CA-059, CA-060, CA-061, CA-070 y CA-075 (`tests/integration/media-route.int.test.ts`, `apps/web/modules/media/**/*.test.ts`, `tests/e2e/media.spec.ts` en WebKit iPhone con el service worker bloqueado: la imagen se muestra y el clip reproduce); CA-062 con un conjunto reducido (`tests/integration/media-bucket.int.test.ts`, `tests/scripts/upload-media.test.ts`) / pendiente: CA-062 con el conjunto real (13.108 archivos) contra el bucket alojado en P5 y PD-04 (límites del plan gratuito)
 
-**Evidencia y tarea:** Ninguna todavía. Contrato: sección 6. Riesgos: PD-04.
+**Evidencia y tarea:** Commits 561c385 y 7984c1b; `dod-evidence.sh` en verde. Contrato: sección 6. Riesgos: PD-04.
 
 ---
 
@@ -598,7 +598,7 @@ Existe el andamiaje de la fase P0 (monorepo, SPA de upstream incorporado con com
 | RF-006 | OBJ-003, OBJ-005 / CU-001 | implementado en P2 (local, sin desplegar) | CA-042..CA-047, CA-076, CA-077, CA-087, CA-090 (reautenticación) / commits eadd1ed..f7b64af y fixes de revisión 0197c61..b272c45; tests/integration, tests/e2e; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
 | RF-007 | OBJ-004 / CU-001 | implementado en P2 (servidor) y P3 (SPA) (local, sin desplegar) | CA-048..CA-051 / commits 2c26b52 y b339a7b..3f67326; tests/integration, tests/e2e, `src/mikogym/settings-rows.test.jsx`; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
 | RF-008 | OBJ-001, OBJ-004, OBJ-005 / CU-001 | implementado en P3 (local, sin desplegar) | CA-052..CA-058 / commits b339a7b..3f67326; `src/mikogym/*.test.*`, `tests/scripts/spa-brand.test.ts`, `tests/scripts/build-spa.test.ts`, `tests/e2e/branding.spec.ts`, `pnpm test:spa`; `dod-evidence.sh` en verde; cumple tras PD-05 y el smoke T5.3 |
-| RF-009 | OBJ-004, OBJ-005 / CU-001 | pendiente | CA-059..CA-062, CA-070, CA-075 / pendiente |
+| RF-009 | OBJ-004, OBJ-005 / CU-001 | implementado en P4 (local, sin desplegar) | CA-059..CA-062, CA-070, CA-075 / commits 561c385 y 7984c1b; tests/integration, tests/e2e, `tests/scripts/upload-media.test.ts`; `dod-evidence.sh` en verde; cumple tras la carga real en P5 (CA-062, PD-04) y el smoke T5.3 |
 | RF-010 | OBJ-003 / CU-001 | implementado en P1 (local, sin desplegar) | CA-063..CA-069 / commits a5cd45f..b6e2b7f; tests/integration, tests/e2e; `dod-evidence.sh` en verde; cumple tras el smoke T5.3 |
 | RNF-012 | OBJ-002, OBJ-003 / CU-001 | pendiente | CA-084, CA-085, CA-091 / pendiente |
 | RNF-001..RNF-011 | todos | pendiente | según la verificación de cada RNF en 6 1 / pendiente |
