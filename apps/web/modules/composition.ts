@@ -14,6 +14,8 @@ import { makeOidcCallbackHandler } from "./auth/http/oidc-callback";
 import { makeOidcStartHandler } from "./auth/http/oidc-start";
 import type { IdentityProvider } from "./auth/ports";
 import { makeConfigHandler } from "./config/http/config";
+import { makeSupabaseMediaStore } from "./media/adapters/supabase-media-store";
+import { makeMediaHandler } from "./media/http/media";
 import { makePostgresSessionStore } from "./session/adapters/postgres-session-store";
 import { resolveSession } from "./session/application/resolve";
 import { makeLogoutAllHandler, makeLogoutHandler } from "./session/http/logout";
@@ -125,3 +127,23 @@ export const dataHandlers = memo(() =>
     newWid: () => randomBytes(8).toString("hex"),
   }),
 );
+
+/** Private bucket holding the exercise media (RF-009, ADR 0006). */
+const MEDIA_BUCKET = "exercise-media";
+
+export const mediaHandler = memo(() => {
+  const settings = config.get().supabase;
+  if (!settings) {
+    throw new Error(
+      "SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SUPABASE_SECRET_KEY are required (see .env.example)",
+    );
+  }
+  return makeMediaHandler({
+    session: currentSession,
+    store: makeSupabaseMediaStore({
+      url: settings.url,
+      secretKey: settings.secretKey,
+      bucket: MEDIA_BUCKET,
+    }),
+  });
+});

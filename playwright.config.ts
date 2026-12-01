@@ -28,6 +28,11 @@ export default defineConfig({
       AUTH_IDENTITY_PROVIDER: "fake",
       ORIGIN: baseURL,
       ALLOWED_EMAILS: "ana@e2e.test,beto@e2e.test",
+      // Local Supabase Storage for /exercise-media (RF-009): `supabase status -o env` names, exported by CI. The local
+      // Storage accepts the service-role JWT as the server key. Empty when absent, so the media specs fail loudly.
+      SUPABASE_URL: process.env.API_URL ?? "",
+      SUPABASE_PUBLISHABLE_KEY: process.env.PUBLISHABLE_KEY ?? "",
+      SUPABASE_SECRET_KEY: process.env.SERVICE_ROLE_KEY ?? "",
       DATABASE_URL:
         process.env.DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55622/postgres",
     },
