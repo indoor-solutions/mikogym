@@ -17,9 +17,9 @@ const TIMEOUT_MS = 20_000;
 /** Storage reports most failures as HTTP 400 with the real status and reason in the JSON body. */
 async function failureOf(
   response: Response,
-): Promise<{ status: number; error: string; message: string }> {
+): Promise<{ status: number; error: string; message: string; code: string }> {
   const raw = await response.text().catch(() => "");
-  let body: { statusCode?: unknown; error?: unknown; message?: unknown } = {};
+  let body: { statusCode?: unknown; error?: unknown; message?: unknown; code?: unknown } = {};
   try {
     body = JSON.parse(raw);
   } catch {
@@ -29,6 +29,7 @@ async function failureOf(
     status: Number(body.statusCode ?? response.status),
     error: String(body.error ?? ""),
     message: String(body.message ?? raw.slice(0, 200)),
+    code: String(body.code ?? ""),
   };
 }
 
@@ -89,7 +90,14 @@ export function makeSupabaseMediaStore({
       }
       const failure = await failureOf(response);
       if (failure.status === 416) return { status: 416, size: await sizeOf(key) };
-      if (failure.status === 404 && failure.error !== "Bucket not found") return null;
+      // Local Storage answers `code: NoSuchKey` / `error: not_found` for an object and `code: NoSuchBucket` /
+      // `error: Bucket not found` for a bucket; any other 404 is unrecognised and stays loud, never "not found".
+      if (
+        failure.status === 404 &&
+        (failure.code === "NoSuchKey" || (failure.error === "not_found" && failure.code === ""))
+      ) {
+        return null;
+      }
       if (failure.status >= 500 || failure.status === 429 || failure.status === 408) {
         throw new StoreUnavailableError(new Error(`storage ${failure.status}: ${failure.message}`));
       }

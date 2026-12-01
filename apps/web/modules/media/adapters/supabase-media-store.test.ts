@@ -19,8 +19,14 @@ function adapter(answer: (call: Call) => Response | Promise<Response>) {
   return { store, calls };
 }
 
-const storageError = (statusCode: string, error: string, message = error, status = 400) =>
-  new Response(JSON.stringify({ statusCode, error, message }), {
+const storageError = (
+  statusCode: string,
+  error: string,
+  message = error,
+  status = 400,
+  code?: string,
+) =>
+  new Response(JSON.stringify({ statusCode, error, message, ...(code ? { code } : {}) }), {
     status,
     headers: { "content-type": "application/json" },
   });
@@ -94,6 +100,24 @@ describe("RF-009 Supabase media store adapter", () => {
     expect(failure).toBeInstanceOf(Error);
     expect(failure).not.toBeInstanceOf(StoreUnavailableError);
     expect((failure as Error).message).toContain("Bucket not found");
+  });
+
+  it("RF-009 a missing bucket is told apart by its error code, not only by the message text", async () => {
+    const { store } = adapter(() =>
+      storageError("404", "not_found", "The specified bucket does not exist", 400, "NoSuchBucket"),
+    );
+    const failure = await store.read("clip/0001.mp4", null).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure).not.toBeInstanceOf(StoreUnavailableError);
+  });
+
+  it("CA-061 a missing object is null when Storage names it NoSuchKey, and an unrecognised 404 stays loud", async () => {
+    const object = adapter(() =>
+      storageError("404", "not_found", "Object not found", 400, "NoSuchKey"),
+    );
+    expect(await object.store.read("clip/9999.mp4", null)).toBeNull();
+    const unknown = adapter(() => storageError("404", "weird", "who knows", 404));
+    await expect(unknown.store.read("clip/9999.mp4", null)).rejects.toThrow(/Storage refused/);
   });
 
   it("RF-009 a refused key (401/403) is a misconfiguration (500), never a 404", async () => {

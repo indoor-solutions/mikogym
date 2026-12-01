@@ -147,6 +147,24 @@ describe("RF-009 GET /exercise-media/* against local Storage", () => {
     expect(await response.json()).toEqual({ error: "service unavailable" });
   });
 
+  it("RF-009 local Storage tells a missing bucket (NoSuchBucket) from a missing object (NoSuchKey) by code", async () => {
+    const headers = { authorization: `Bearer ${secretKey}`, apikey: secretKey };
+    const probe = async (bucket: string, key: string) => {
+      const response = await fetch(`${url}/storage/v1/object/authenticated/${bucket}/${key}`, {
+        headers,
+      });
+      return (await response.json()) as { statusCode: string; error: string; code: string };
+    };
+    expect(await probe("no-such-bucket-it", "clip/0001.mp4")).toMatchObject({
+      statusCode: "404",
+      code: "NoSuchBucket",
+    });
+    expect(await probe(BUCKET, "clip/9999.mp4")).toMatchObject({
+      statusCode: "404",
+      code: "NoSuchKey",
+    });
+  });
+
   it("RF-009 a missing bucket is a loud failure, never a 404 (misconfiguration)", async () => {
     const wrong = makeMediaHandler({
       session,
