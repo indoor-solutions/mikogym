@@ -51,3 +51,23 @@ export function pooledDatabaseUrl(source: Source = process.env): string {
   }
   return url;
 }
+
+/**
+ * The local Supabase Storage endpoint and its service-role key (`API_URL` and `SERVICE_ROLE_KEY` of
+ * `supabase status -o env`, which CI exports). Throws naming the variable; refuses a URL that is not loopback so the
+ * suite can never touch a hosted project.
+ */
+export function storageEnv(source: Source = process.env): { url: string; secretKey: string } {
+  const rawUrl = read(source, "API_URL");
+  const secretKey = read(source, "SERVICE_ROLE_KEY");
+  let hostname: string;
+  try {
+    hostname = new URL(rawUrl).hostname;
+  } catch {
+    throw new Error(`API_URL is not a parseable URL: ${rawUrl}`);
+  }
+  if (!["127.0.0.1", "localhost", "[::1]"].includes(hostname)) {
+    throw new Error(`API_URL must be loopback for integration tests (got ${rawUrl})`);
+  }
+  return { url: rawUrl.replace(/\/+$/, ""), secretKey };
+}
