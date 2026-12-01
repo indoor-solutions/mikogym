@@ -19,7 +19,8 @@ export type MediaRead =
 export interface MediaStore {
   /**
    * `key` is `still/<name>.webp` or `clip/<name>.mp4`; `range` is a single `bytes=a-b` header value or null. A storage
-   * outage throws `StoreUnavailableError` (CA-082).
+   * outage throws `StoreUnavailableError` (CA-082). `signal` is the client request's abort signal: a
+   * disconnected client cancels the Storage call.
    */
-  read(key: string, range: string | null): Promise<MediaRead | null>;
+  read(key: string, range: string | null, signal?: AbortSignal): Promise<MediaRead | null>;
 }

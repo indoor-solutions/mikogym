@@ -8,7 +8,7 @@ export type SupabaseMediaDeps = {
   secretKey: string;
   bucket: string;
   fetch?: typeof fetch;
-  /** Upper bound for one Storage call, body included (default 20 s). */
+  /** Upper bound for Storage to send response headers (default 20 s); the body stream is not bounded by it. */
   timeoutMs?: number;
 };
 
@@ -50,14 +50,27 @@ export function makeSupabaseMediaStore({
   const auth = { authorization: `Bearer ${secretKey}`, apikey: secretKey };
   const encode = (key: string) => key.split("/").map(encodeURIComponent).join("/");
 
-  async function call(endpoint: string, headers: Record<string, string>): Promise<Response> {
+  async function call(
+    endpoint: string,
+    headers: Record<string, string>,
+    signal?: AbortSignal,
+  ): Promise<Response> {
+    // The timer covers only the wait for headers; once they arrive the body streams until it ends or the client
+    // goes away (`signal`), so a long clip over a slow link is never cut at 20 s.
+    const timeout = new AbortController();
+    const timer = setTimeout(
+      () => timeout.abort(new DOMException("Storage did not answer in time", "TimeoutError")),
+      timeoutMs,
+    );
     try {
       return await doFetch(`${base}/${endpoint}`, {
         headers: { ...auth, ...headers },
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal,
       });
     } catch (error) {
       throw new StoreUnavailableError(error);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -73,10 +86,11 @@ export function makeSupabaseMediaStore({
   }
 
   return {
-    async read(key, range): Promise<MediaRead | null> {
+    async read(key, range, signal): Promise<MediaRead | null> {
       const response = await call(
         `object/authenticated/${bucket}/${encode(key)}`,
         range ? { range } : {},
+        signal,
       );
       if ((response.status === 200 || response.status === 206) && response.body) {
         const length = Number(response.headers.get("content-length"));

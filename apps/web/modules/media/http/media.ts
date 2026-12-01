@@ -42,7 +42,7 @@ export function makeMediaHandler({ session, store }: MediaDeps) {
 
       const header = request.headers.get("range")?.trim() ?? "";
       const range = SINGLE_RANGE.test(header) ? header : null;
-      const found = await store.read(`${kind}/${name}`, range);
+      const found = await store.read(`${kind}/${name}`, range, request.signal);
       if (!found) return notFound();
 
       const headers: Record<string, string> = {

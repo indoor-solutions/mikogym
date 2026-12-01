@@ -144,6 +144,61 @@ describe("RF-009 Supabase media store adapter", () => {
     }
   });
 
+  it("CA-082 the timeout bounds only the wait for response headers, not the body stream", async () => {
+    const store = makeSupabaseMediaStore({
+      url: "http://127.0.0.1:55621",
+      secretKey: "k",
+      bucket: "exercise-media",
+      timeoutMs: 30,
+      fetch: async (_input, init) => {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            init?.signal?.addEventListener("abort", () => controller.error(init.signal?.reason));
+            setTimeout(() => {
+              controller.enqueue(new TextEncoder().encode("late-bytes"));
+              controller.close();
+            }, 120);
+          },
+        });
+        return new Response(body, { headers: { "content-length": "10" } });
+      },
+    });
+    const read = await store.read("clip/0001.mp4", null);
+    expect(read?.status === 200 && (await text(read.body))).toBe("late-bytes");
+  });
+
+  it("CA-082 a Storage that never sends headers within the timeout is an outage", async () => {
+    const store = makeSupabaseMediaStore({
+      url: "http://127.0.0.1:55621",
+      secretKey: "k",
+      bucket: "exercise-media",
+      timeoutMs: 30,
+      fetch: (_input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+    });
+    await expect(store.read("clip/0001.mp4", null)).rejects.toBeInstanceOf(StoreUnavailableError);
+  });
+
+  it("RF-009 aborting the caller signal aborts the Storage fetch", async () => {
+    let seen: AbortSignal | null | undefined;
+    const store = makeSupabaseMediaStore({
+      url: "http://127.0.0.1:55621",
+      secretKey: "k",
+      bucket: "exercise-media",
+      fetch: async (_input, init) => {
+        seen = init?.signal;
+        return new Response("x", { headers: { "content-length": "1" } });
+      },
+    });
+    const client = new AbortController();
+    await store.read("clip/0001.mp4", null, client.signal);
+    expect(seen?.aborted).toBe(false);
+    client.abort();
+    expect(seen?.aborted).toBe(true);
+  });
+
   it("CA-082 an unreachable Storage is an outage", async () => {
     const store = makeSupabaseMediaStore({
       url: "http://127.0.0.1:1",

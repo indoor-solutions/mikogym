@@ -150,6 +150,29 @@ describe("RF-009 GET /exercise-media/*", () => {
       expect(store.reads.every((read) => read.range === null)).toBe(true);
     });
 
+    it("RF-009 the client request's abort signal reaches the store", async () => {
+      const seen: AbortSignal[] = [];
+      const handler = makeMediaHandler({
+        session: async () => SESSION,
+        store: {
+          read: async (_key, _range, signal) => {
+            if (signal) seen.push(signal);
+            return null;
+          },
+        },
+      });
+      const client = new AbortController();
+      await handler(
+        new Request("http://127.0.0.1:3003/exercise-media/clip/0001.mp4", {
+          signal: client.signal,
+        }),
+        { kind: "clip", name: "0001.mp4" },
+      );
+      expect(seen).toHaveLength(1);
+      client.abort();
+      expect(seen[0]!.aborted).toBe(true);
+    });
+
     it("RF-009 a 200 carries Accept-Ranges: bytes", async () => {
       const response = await setup().get("still", "0001.webp");
       expect(response.status).toBe(200);
