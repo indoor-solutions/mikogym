@@ -108,6 +108,18 @@ describe("RF-009 Supabase media store adapter", () => {
     await expect(store.read("clip/0001.mp4", null)).rejects.toBeInstanceOf(StoreUnavailableError);
   });
 
+  it("CA-082 a 429 or 408 from Storage is an outage, whether in the HTTP status or in the body", async () => {
+    for (const [code, status] of [
+      ["429", 429],
+      ["429", 400],
+      ["408", 408],
+      ["408", 400],
+    ] as const) {
+      const { store } = adapter(() => storageError(code, "slow_down", "try later", status));
+      await expect(store.read("clip/0001.mp4", null)).rejects.toBeInstanceOf(StoreUnavailableError);
+    }
+  });
+
   it("CA-082 an unreachable Storage is an outage", async () => {
     const store = makeSupabaseMediaStore({
       url: "http://127.0.0.1:1",

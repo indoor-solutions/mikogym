@@ -34,7 +34,7 @@ async function failureOf(
 
 /**
  * Private-bucket reads through Storage's authenticated object endpoint with the server key (the same call supabase-js
- * `download` makes, plus `Range`). A missing object is null; an unreachable or failing (5xx) Storage is a
+ * `download` makes, plus `Range`). A missing object is null; an unreachable or failing (5xx, 429, 408) Storage is a
  * `StoreUnavailableError` (503, CA-082); a refused key or a missing bucket is a configuration error and escapes as a
  * 500, so it is never disguised as "not found".
  */
@@ -90,7 +90,7 @@ export function makeSupabaseMediaStore({
       const failure = await failureOf(response);
       if (failure.status === 416) return { status: 416, size: await sizeOf(key) };
       if (failure.status === 404 && failure.error !== "Bucket not found") return null;
-      if (failure.status >= 500) {
+      if (failure.status >= 500 || failure.status === 429 || failure.status === 408) {
         throw new StoreUnavailableError(new Error(`storage ${failure.status}: ${failure.message}`));
       }
       throw new Error(
