@@ -20,7 +20,9 @@ export function makeInMemoryMediaStore(objects: Record<string, Uint8Array>) {
       if (!object) return null;
       const size = object.length;
       const match = range ? /^bytes=(\d*)-(\d*)$/.exec(range) : null;
-      if (!match) {
+      const inverted =
+        match && match[1] !== "" && match[2] !== "" && Number(match[2]) < Number(match[1]);
+      if (!match || inverted) {
         return { status: 200, body: streamOf(object), contentLength: size, contentRange: null };
       }
       const [, rawStart, rawEnd] = match;

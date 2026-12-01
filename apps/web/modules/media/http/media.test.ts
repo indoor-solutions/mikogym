@@ -173,6 +173,20 @@ describe("RF-009 GET /exercise-media/*", () => {
       expect(seen[0]!.aborted).toBe(true);
     });
 
+    it("RF-009 a syntactically unsatisfiable Range (last before first) is ignored: full 200, never sent to the store", async () => {
+      const { store, get } = setup();
+      const response = await get("clip", "0001.mp4", { range: "bytes=5-2" });
+      expect(response.status).toBe(200);
+      expect((await bytes(response)).equals(CLIP)).toBe(true);
+      expect(store.reads).toEqual([{ key: "clip/0001.mp4", range: null }]);
+    });
+
+    it("RF-009 the in-memory store ignores a range with last before first, like the handler", async () => {
+      const store = makeInMemoryMediaStore({ "clip/0001.mp4": CLIP });
+      const read = await store.read("clip/0001.mp4", "bytes=5-2");
+      expect(read).toMatchObject({ status: 200, contentLength: CLIP.length });
+    });
+
     it("RF-009 a 200 carries Accept-Ranges: bytes", async () => {
       const response = await setup().get("still", "0001.webp");
       expect(response.status).toBe(200);

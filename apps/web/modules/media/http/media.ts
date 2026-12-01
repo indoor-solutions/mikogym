@@ -16,6 +16,12 @@ const KINDS: Record<MediaKind, { extension: string; contentType: string }> = {
 /** One `bytes=a-b`, `bytes=a-` or `bytes=-n`. Anything else (multi-range, other units, empty) is ignored: full 200. */
 const SINGLE_RANGE = /^bytes=(\d+-\d*|-\d+)$/;
 
+/** RFC 9110 14.1.2: `last < first` is syntactically invalid, so the Range is ignored (full 200), never a 416. */
+function isInvertedRange(header: string): boolean {
+  const match = /^bytes=(\d+)-(\d+)$/.exec(header);
+  return match !== null && Number(match[2]) < Number(match[1]);
+}
+
 const CACHE_CONTROL = "private, max-age=2592000, immutable";
 
 const notFound = () =>
@@ -41,7 +47,7 @@ export function makeMediaHandler({ session, store }: MediaDeps) {
       if ((await session(request)) === null) return json({ error: "not signed in" }, 401);
 
       const header = request.headers.get("range")?.trim() ?? "";
-      const range = SINGLE_RANGE.test(header) ? header : null;
+      const range = SINGLE_RANGE.test(header) && !isInvertedRange(header) ? header : null;
       const found = await store.read(`${kind}/${name}`, range, request.signal);
       if (!found) return notFound();
 

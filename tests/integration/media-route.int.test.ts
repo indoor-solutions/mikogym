@@ -128,6 +128,12 @@ describe("RF-009 GET /exercise-media/* against local Storage", () => {
     expect((await bytes(multi)).equals(CLIP)).toBe(true);
   });
 
+  it("RF-009 a Range with last before first is ignored and answered with the full 200", async () => {
+    const response = await get("clip", "0001.mp4", { range: "bytes=5-2" });
+    expect(response.status).toBe(200);
+    expect((await bytes(response)).equals(CLIP)).toBe(true);
+  });
+
   it("CA-082 an unreachable Storage answers 503 service unavailable, not 404", async () => {
     const server = createServer();
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
